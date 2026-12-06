@@ -46,7 +46,10 @@
     "autoload": {
         "psr-4": {
             "TPT\\": "src/php/"
-        }
+        },
+        "exclude-from-classmap": [
+            "src/php/experimental/"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
