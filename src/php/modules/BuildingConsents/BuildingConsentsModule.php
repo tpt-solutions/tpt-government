@@ -38,6 +38,12 @@ use Modules\BuildingConsents\Validators\BuildingConsentValidator;
 use Modules\BuildingConsents\Validators\BuildingInspectionValidator;
 use Modules\BuildingConsents\Validators\BuildingCertificateValidator;
 use Modules\BuildingConsents\Validators\BuildingFeeValidator;
+
+/**
+ * Building consents module (repaired copy under test)
+ */
+class BuildingConsentsModule extends ServiceModule
+{
     /**
      * Module permissions
      */
