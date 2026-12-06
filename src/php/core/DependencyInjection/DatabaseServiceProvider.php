@@ -8,8 +8,6 @@
 namespace Core\DependencyInjection;
 
 use Core\Database;
-use Core\DatabaseOptimized;
-use Core\Interfaces\CacheInterface;
 
 class DatabaseServiceProvider implements ServiceProviderInterface
 {
@@ -39,24 +37,12 @@ class DatabaseServiceProvider implements ServiceProviderInterface
             ];
         });
 
-        // Main database connection. Uses the plain Database class because
-        // DatabaseOptimized::query() returns a wrapper that does not satisfy its
-        // declared PDOStatement return type, so every query fails (see todo.md P2).
-        // The pooled version remains available as 'database.optimized'.
+        // Main database connection. The plain Database class is the only one in
+        // use. DatabaseOptimized (a pooled variant) was never requested by any
+        // code and is kept in src/php/experimental/ (see todo.md P2).
         $container->singleton('database', function ($container) {
             $config = $container->get('database.config');
             return new Database($config);
-        });
-
-        $container->singleton('database.optimized', function ($container) {
-            $config = $container->get('database.config');
-            $cache = null;
-            try {
-                $cache = $container->get(CacheInterface::class);
-            } catch (\Exception $e) {
-                // Cache not available, continue without it
-            }
-            return new DatabaseOptimized($config, $cache);
         });
 
         // Register legacy database alias for backward compatibility

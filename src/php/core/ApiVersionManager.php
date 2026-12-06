@@ -65,7 +65,7 @@ class ApiVersionManager
                 'auth' => 'src/php/core/AuthController.php',
                 'dashboard' => 'src/php/core/DashboardController.php',
                 'admin' => 'src/php/core/AdminController.php',
-                'analytics' => 'src/php/core/Analytics/KPIManager.php',
+                'analytics' => 'src/php/core/Services/KPIManager.php',
                 'reports' => 'src/php/core/RegulatoryReportingManager.php'
             ]
         ];

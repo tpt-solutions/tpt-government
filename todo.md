@@ -74,15 +74,19 @@ These fail at parse or declaration time. Nothing in the running app loads them t
 - [ ] Add a `status` (`live`, `beta`, `experimental`) to each module and show only `live` by default.
 - [ ] Module generator (`ModuleBaseFramework`) is itself a broken file (see above).
 
-### Duplicate implementations (none removed yet)
-- [ ] `AccessibilityManager` vs `Accessibility/AccessibilityManagerRefactored`
-- [ ] `LaborModule` vs `LaborModuleRefactored`
-- [ ] `ServiceModule` vs `ServiceModuleOptimized`
-- [ ] `Router` vs `RouterOptimized` (the app uses `router.optimized`; the base class is still used by it)
-- [ ] `Database`, `DatabaseOptimized`, `DatabaseOptimizer`, `DatabaseQueryOptimizer`
-- [ ] `KPIManager` and `UserBehaviorTracker` in both `Analytics/` and `Services/`
-- [ ] Predictive analytics: `PredictiveAnalyticsEngine`, `PredictiveAnalyticsService`, `MLPredictiveAnalyticsManager`, `MLProcessor`
-- [ ] Cache: `CacheManager`, `AdvancedCacheManager`, `ModuleCacheManager`, `Cache/MultiLayerCache`
+### Duplicate implementations (callers checked 2026-12-07; unused copies moved to `src/php/experimental/`)
+Why they exist: the 2025 snapshot commits added `Optimized`, `Refactored` and `Optimizer` files next to the originals and never removed the old ones. Git history does not say whether the new copies were meant to replace the originals.
+
+- [x] `AccessibilityManagerRefactored`: no callers; moved. `AccessibilityManager` kept.
+- [x] `LaborModuleRefactored`: no callers; moved. `LaborModule` kept.
+- [x] `ServiceModuleOptimized`: no callers; moved. `ServiceModule` kept (base of all service modules).
+- [x] `Router` vs `RouterOptimized`: not a true duplicate. `RouterOptimized extends Router` and is live (built in `Application`). Both kept.
+- [x] `DatabaseOptimizer`, `DatabaseQueryOptimizer`: no callers; moved.
+- [x] `DatabaseOptimized`: its only binding (`database.optimized`) was never requested. Binding removed, file moved. `Database` is the only database class in use.
+- [x] `KPIManager`, `UserBehaviorTracker` in `Analytics/`: moved. The `Services/` copies are used by `AdvancedAnalytics`, so they are kept. `ApiVersionManager`'s path map now points at the `Services/` copy.
+- [x] `PredictiveAnalyticsEngine` (in `Analytics/`): no callers; moved. `PredictiveAnalyticsService` kept, and it uses `Analytics/MLProcessor`, so `MLProcessor` is kept. `MLPredictiveAnalyticsManager`: no callers; moved.
+- [x] `AdvancedCacheManager`, `ModuleCacheManager`, `Cache/MultiLayerCache`: no callers; moved. `CacheManager` kept (used by health check, performance dashboard and the test framework).
+- [ ] Not decided: `ApiVersionManager` has no callers, and `AdvancedAnalytics` is only imported (`use`) by several modules, not instantiated by any live path. Neither is a duplicate, so both are left for a separate decision.
 
 ### Database and schema
 - [~] **Reconcile the users model.** Decision applied: keep the migrated `users` schema. The JSON `roles` column is authoritative for access checks (`Core\Auth`, `hasRole`/`hasAnyRole`/`hasAllRoles`, `AdminMiddleware`). The singular `role` column stays and is written with the same value by `bin/tpt`; `MultiFactorAuth` still reads it. Still to do: `tests/schema/test_schema.sql` uses `username`/`status` and is not yet updated to this schema.

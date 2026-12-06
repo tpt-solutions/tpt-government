@@ -13,3 +13,18 @@ To bring a file back:
 3. Run `php -l` on it and the PHPUnit suite.
 
 The per-file decision (repair or delete) is tracked in `todo.md` under "Files that do not load".
+
+## Duplicates moved here (2026-12-07)
+
+These files parse, but nothing calls them. Each has a live copy, or nothing needs the feature yet. Callers were checked by searching `src/`, `public/`, `bin/`, `tests/`, `config/` and `scripts/` for the class name, and for the path string where one is used.
+
+- `core/Accessibility/AccessibilityManagerRefactored.php`: kept `core/AccessibilityManager.php`
+- `modules/LaborEmployment/LaborModuleRefactored.php`: kept `LaborModule.php`
+- `modules/ServiceModuleOptimized.php`: kept `ServiceModule.php`
+- `core/DatabaseOptimizer.php`, `core/DatabaseQueryOptimizer.php`: no callers
+- `core/DatabaseOptimized.php`: kept `core/Database.php`. The `database.optimized` container binding was removed because nothing requested it.
+- `core/Analytics/KPIManager.php`, `core/Analytics/UserBehaviorTracker.php`, `core/Analytics/PredictiveAnalyticsEngine.php`: kept `core/Services/` versions, which `AdvancedAnalytics` uses
+- `core/MLPredictiveAnalyticsManager.php`: no callers
+- `core/AdvancedCacheManager.php`, `core/ModuleCacheManager.php`, `core/Cache/MultiLayerCache.php`: no callers. `CacheManager.php` is the live cache.
+
+Still in `src/php/` on purpose: `Router.php` (base class of `RouterOptimized`, which is live), `CacheManager.php`, `ServiceModule.php`, `Services/MLProcessor.php` (used by `PredictiveAnalyticsService`).
