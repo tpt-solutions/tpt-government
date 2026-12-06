@@ -13,17 +13,17 @@ class Router
     /**
      * Request instance
      */
-    private Request $request;
+    protected Request $request;
 
     /**
      * Response instance
      */
-    private Response $response;
+    protected Response $response;
 
     /**
      * Route collection
      */
-    private array $routes = [];
+    protected array $routes = [];
 
     /**
      * Route groups stack
@@ -185,7 +185,7 @@ class Router
      * @param array $middleware The middleware array
      * @return self
      */
-    private function addRoute(string $method, string $path, $handler, array $middleware = []): self
+    protected function addRoute(string $method, string $path, $handler, array $middleware = []): self
     {
         // Apply group prefixes and middleware
         $fullPath = $this->applyGroupPrefix($path);
@@ -212,7 +212,7 @@ class Router
      * @param string $path The route path
      * @return string The prefixed path
      */
-    private function applyGroupPrefix(string $path): string
+    protected function applyGroupPrefix(string $path): string
     {
         $prefix = '';
         foreach ($this->groupStack as $group) {
@@ -227,7 +227,7 @@ class Router
      * @param array $middleware The route middleware
      * @return array The merged middleware
      */
-    private function mergeGroupMiddleware(array $middleware): array
+    protected function mergeGroupMiddleware(array $middleware): array
     {
         $allMiddleware = [];
         foreach ($this->groupStack as $group) {
@@ -253,7 +253,7 @@ class Router
      * @param string $path The route path
      * @return array The parameters
      */
-    private function extractParameters(string $path): array
+    protected function extractParameters(string $path): array
     {
         $parameters = [];
         $pattern = '/\{([^}]+)\}/';
@@ -309,7 +309,7 @@ class Router
      * @param string $path The request path
      * @return array|false The matches or false if not matched
      */
-    private function matchRoute(string $pattern, string $path)
+    protected function matchRoute(string $pattern, string $path)
     {
         // Convert route parameters to regex
         $regex = preg_replace('/\{([^}]+)\}/', '(?P<$1>[^/]+)', $pattern);

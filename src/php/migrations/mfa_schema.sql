@@ -269,8 +269,7 @@ CREATE INDEX idx_mfa_remembered_devices_cleanup ON mfa_remembered_devices (expir
 CREATE INDEX idx_security_events_recent ON security_events (created_at, severity);
 
 -- Create cleanup procedures (run these periodically)
-DELIMITER //
-
+-- No DELIMITER directive: it is a mysql command-line feature and PDO cannot run it.
 CREATE PROCEDURE cleanup_expired_mfa_data()
 BEGIN
     -- Clean up expired OTPs
@@ -303,9 +302,7 @@ BEGIN
 
     -- Clean up old login attempts (keep last 90 days)
     DELETE FROM mfa_login_attempts WHERE created_at < DATE_SUB(NOW(), INTERVAL 90 DAY);
-END //
-
-DELIMITER ;
+END;
 
 -- Create event to run cleanup daily
 CREATE EVENT IF NOT EXISTS daily_mfa_cleanup

@@ -8,9 +8,28 @@ class APIClient {
         this.baseURL = window.location.origin;
         this.token = null;
         this.refreshPromise = null;
+        this.csrfToken = null;
 
         // Load token from storage
         this.loadToken();
+    }
+
+    /**
+     * Get a CSRF token for state-changing requests (cached per page load)
+     */
+    async getCsrfToken(forceRefresh = false) {
+        if (!this.csrfToken || forceRefresh) {
+            const response = await fetch(`${this.baseURL}/api/csrf`, {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' }
+            });
+            if (!response.ok) {
+                throw new Error('Unable to obtain a security token');
+            }
+            const body = await response.json();
+            this.csrfToken = body.csrf_token;
+        }
+        return this.csrfToken;
     }
 
     /**
@@ -56,6 +75,11 @@ class APIClient {
             config.headers['Authorization'] = `Bearer ${this.token}`;
         }
 
+        // State-changing requests must carry a CSRF token; the server rejects them without one
+        if (!['GET', 'HEAD', 'OPTIONS'].includes(config.method)) {
+            config.headers['X-CSRF-Token'] = await this.getCsrfToken();
+        }
+
         // Add request body for non-GET requests
         if (data && method.toUpperCase() !== 'GET') {
             config.body = JSON.stringify(data);
@@ -85,6 +109,11 @@ class APIClient {
                     window.location.href = '/login';
                 }
                 throw new Error('Authentication required');
+            }
+
+            // A 403 may mean the CSRF token expired; fetch a fresh one next time
+            if (response.status === 403) {
+                this.csrfToken = null;
             }
 
             // Handle other HTTP errors

@@ -284,7 +284,7 @@ class SharedCacheService
     private function loadCache()
     {
         if (file_exists($this->cacheFile)) {
-            $this->cache = unserialize(file_get_contents($this->cacheFile)) ?: [];
+            $this->cache = unserialize(file_get_contents($this->cacheFile), ['allowed_classes' => false]) ?: [];
         }
     }
 

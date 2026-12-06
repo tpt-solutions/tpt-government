@@ -1,0 +1,21 @@
+# Keep the build context small and free of local state or secrets.
+# Dependencies are installed inside the image from composer.lock and package-lock.json.
+.git
+.github
+node_modules
+vendor
+.env
+.env.*
+!.env.example
+cache
+sessions
+logs
+backups
+coverage
+tests
+docs
+benchmarks
+*.zip
+*.log
+.vscode
+.idea

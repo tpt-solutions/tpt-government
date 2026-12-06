@@ -649,7 +649,7 @@ class Internationalization
                 $translations = yaml_parse($data);
                 break;
             default:
-                $translations = unserialize($data);
+                $translations = unserialize($data, ['allowed_classes' => false]);
         }
 
         if (is_array($translations)) {
@@ -856,7 +856,7 @@ function _d($date, $format = 'medium', $locale = null) {
     return $i18n->formatDate($date, $format, $locale);
 }
 
-function _n($number, $decimals = null, $locale = null) {
+function _number($number, $decimals = null, $locale = null) {
     global $i18n;
     return $i18n->formatNumber($number, $decimals, $locale);
 }

@@ -52,3 +52,13 @@ Thumbs.db
 # Landing page directory and zip
 tpt-government-landing/
 tpt-government-landing.zip
+
+# Release archives (publish via GitHub Releases, not git)
+*.zip
+
+# Rate-limit counters and other runtime cache files
+/cache/ratelimit/
+
+# TLS private keys (keep docker/nginx/ssl/README.md tracked)
+docker/nginx/ssl/*.pem
+docker/nginx/ssl/*.key

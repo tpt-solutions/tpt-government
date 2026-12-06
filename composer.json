@@ -10,7 +10,7 @@
         }
     ],
     "require": {
-        "php": ">=8.1",
+        "php": ">=8.2",
         "ext-pdo": "*",
         "ext-json": "*",
         "ext-curl": "*",
@@ -18,8 +18,11 @@
         "ext-openssl": "*",
         "ext-gd": "*",
         "ext-zip": "*",
-        "ext-redis": "*",
-        "ext-memcached": "*"
+        "psr/container": "^2.0"
+    },
+    "suggest": {
+        "ext-redis": "Required for the Redis cache and session backends",
+        "ext-memcached": "Required for the Memcached cache layer"
     },
     "require-dev": {
         "phpunit/phpunit": "^10.0",
@@ -38,7 +41,6 @@
         "codeception/module-rest": "^3.0",
         "codeception/module-webdriver": "^4.0",
         "phpbench/phpbench": "^1.2",
-        "blackfire/php-sdk": "^1.38",
         "roave/security-advisories": "dev-latest"
     },
     "autoload": {
@@ -61,7 +63,7 @@
         "lint": "phpcs --standard=PSR12 src/php/",
         "lint:fix": "phpcbf --standard=PSR12 src/php/",
         "analyze": "phpstan analyse src/php/",
-        "security": "phpstan analyse src/php/ --configuration=phpstan-security.neon",
+        "security": "composer audit",
         "infection": "infection --threads=max --min-msi=80 --min-covered-msi=80",
         "qa": [
             "@lint",

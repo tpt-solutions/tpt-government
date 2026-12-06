@@ -142,7 +142,17 @@ class Request
      */
     public function post(string $key, $default = null)
     {
-        return $this->sanitize($this->post[$key] ?? $default);
+        if (array_key_exists($key, $this->post)) {
+            return $this->sanitize($this->post[$key]);
+        }
+
+        // Fall back to a JSON request body (used by the JavaScript API client)
+        $json = $this->getJsonBody();
+        if (is_array($json) && array_key_exists($key, $json)) {
+            return $this->sanitize($json[$key]);
+        }
+
+        return $default;
     }
 
     /**
@@ -152,7 +162,10 @@ class Request
      */
     public function postAll(): array
     {
-        return array_map([$this, 'sanitize'], $this->post);
+        $json = $this->getJsonBody();
+        $all = array_merge(is_array($json) ? $json : [], $this->post);
+
+        return array_map([$this, 'sanitize'], $all);
     }
 
     /**
@@ -257,41 +270,89 @@ class Request
      */
     public function isSecure(): bool
     {
-        return isset($this->server['HTTPS']) && $this->server['HTTPS'] === 'on';
+        return self::detectSecure($this->server);
     }
 
     /**
-     * Get client IP address
+     * Decide whether a request arrived over HTTPS, honouring a TLS-terminating
+     * proxy only when the immediate peer is in TRUSTED_PROXIES.
+     *
+     * Static so it can be used before a Request object exists (session setup).
+     *
+     * @param array $server Server variables ($_SERVER)
+     * @return bool
+     */
+    public static function detectSecure(array $server): bool
+    {
+        if (isset($server['HTTPS']) && strtolower((string) $server['HTTPS']) !== 'off') {
+            return true;
+        }
+
+        if (self::isTrustedProxy($server['REMOTE_ADDR'] ?? '')) {
+            $proto = strtolower(trim(explode(',', (string) ($server['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
+            return $proto === 'https';
+        }
+
+        return false;
+    }
+
+    /**
+     * Get client IP address.
+     *
+     * Forwarded headers (X-Forwarded-For, CF-Connecting-IP, X-Real-IP) are only
+     * believed when REMOTE_ADDR is a trusted proxy. Otherwise a client could
+     * spoof its address and bypass IP-based rate limiting.
      *
      * @return string
      */
     public function getClientIp(): string
     {
-        $ipHeaders = [
-            'HTTP_CF_CONNECTING_IP',
-            'HTTP_CLIENT_IP',
-            'HTTP_X_FORWARDED_FOR',
-            'HTTP_X_FORWARDED',
-            'HTTP_X_CLUSTER_CLIENT_IP',
-            'HTTP_FORWARDED_FOR',
-            'HTTP_FORWARDED',
-            'REMOTE_ADDR'
-        ];
+        $remote = $this->server['REMOTE_ADDR'] ?? '127.0.0.1';
 
-        foreach ($ipHeaders as $header) {
-            if (isset($this->server[$header])) {
-                $ip = $this->server[$header];
-                // Handle comma-separated IPs (from proxies)
-                if (strpos($ip, ',') !== false) {
-                    $ip = trim(explode(',', $ip)[0]);
-                }
-                if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+        if (!self::isTrustedProxy($remote)) {
+            return $remote;
+        }
+
+        // CF-Connecting-IP and X-Real-IP are set by the proxy itself
+        foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP'] as $header) {
+            $ip = trim((string) ($this->server[$header] ?? ''));
+            if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                return $ip;
+            }
+        }
+
+        // X-Forwarded-For: walk from the right, skipping trusted proxies
+        if (!empty($this->server['HTTP_X_FORWARDED_FOR'])) {
+            $chain = array_reverse(array_map('trim', explode(',', $this->server['HTTP_X_FORWARDED_FOR'])));
+            foreach ($chain as $ip) {
+                if (filter_var($ip, FILTER_VALIDATE_IP) && !self::isTrustedProxy($ip)) {
                     return $ip;
                 }
             }
         }
 
-        return $this->server['REMOTE_ADDR'] ?? '127.0.0.1';
+        return $remote;
+    }
+
+    /**
+     * Trusted proxy addresses from the TRUSTED_PROXIES environment variable
+     * (comma-separated IP addresses, e.g. "10.0.0.5,10.0.0.6").
+     *
+     * @return string[]
+     */
+    public static function trustedProxies(): array
+    {
+        $raw = getenv('TRUSTED_PROXIES') ?: '';
+        return array_values(array_filter(array_map('trim', explode(',', $raw))));
+    }
+
+    /**
+     * @param string $ip Peer address
+     * @return bool
+     */
+    private static function isTrustedProxy(string $ip): bool
+    {
+        return $ip !== '' && in_array($ip, self::trustedProxies(), true);
     }
 
     /**

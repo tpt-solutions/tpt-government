@@ -1,0 +1,13 @@
+# Front controller: every request that is not a real file or directory goes to index.php
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Serve existing files and directories directly
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+
+    # Everything else is routed by the application
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>

@@ -597,7 +597,7 @@ class FileCacheLayer
             return null;
         }
 
-        $data = unserialize(file_get_contents($filePath));
+        $data = unserialize(file_get_contents($filePath), ['allowed_classes' => false]);
 
         if ($this->isExpired($data)) {
             unlink($filePath);
@@ -654,7 +654,7 @@ class FileCacheLayer
     public function has($key)
     {
         $filePath = $this->getFilePath($key);
-        return file_exists($filePath) && !$this->isExpired(unserialize(file_get_contents($filePath)));
+        return file_exists($filePath) && !$this->isExpired(unserialize(file_get_contents($filePath), ['allowed_classes' => false]));
     }
 
     public function shouldEvict()
@@ -669,7 +669,7 @@ class FileCacheLayer
 
         foreach ($files as $file) {
             $key = basename($file, '.cache');
-            $cacheItems[$key] = unserialize(file_get_contents($file));
+            $cacheItems[$key] = unserialize(file_get_contents($file), ['allowed_classes' => false]);
         }
 
         $keysToEvict = $this->evictionPolicy->getKeysToEvict($cacheItems);
@@ -686,7 +686,7 @@ class FileCacheLayer
         $files = glob($this->cacheDir . '*.cache');
 
         foreach ($files as $file) {
-            $data = unserialize(file_get_contents($file));
+            $data = unserialize(file_get_contents($file), ['allowed_classes' => false]);
             if ($this->isExpired($data)) {
                 unlink($file);
             }
@@ -809,7 +809,7 @@ class DatabaseCacheLayer
 
         $this->evictionPolicy->recordAccess($key);
 
-        return unserialize($result['cache_value']);
+        return unserialize($result['cache_value'], ['allowed_classes' => false]);
     }
 
     public function set($key, $value, $ttl = 0)

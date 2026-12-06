@@ -224,12 +224,13 @@ CREATE TABLE IF NOT EXISTS gdpr_compliance_audit (
 );
 
 -- Add GDPR fields to existing users table
+-- (MySQL 8 has no ADD COLUMN IF NOT EXISTS; migrate.php runs this file only once)
 ALTER TABLE users
-ADD COLUMN IF NOT EXISTS processing_restricted BOOLEAN DEFAULT FALSE,
-ADD COLUMN IF NOT EXISTS consent_version VARCHAR(20) DEFAULT '1.0',
-ADD COLUMN IF NOT EXISTS data_retention_expiry TIMESTAMP NULL,
-ADD INDEX IF NOT EXISTS idx_processing_restricted (processing_restricted),
-ADD INDEX IF NOT EXISTS idx_retention_expiry (data_retention_expiry);
+ADD COLUMN processing_restricted BOOLEAN DEFAULT FALSE,
+ADD COLUMN consent_version VARCHAR(20) DEFAULT '1.0',
+ADD COLUMN data_retention_expiry TIMESTAMP NULL,
+ADD INDEX idx_processing_restricted (processing_restricted),
+ADD INDEX idx_retention_expiry (data_retention_expiry);
 
 -- Insert default privacy policy
 INSERT IGNORE INTO gdpr_privacy_policies (version, title, content, is_active) VALUES (

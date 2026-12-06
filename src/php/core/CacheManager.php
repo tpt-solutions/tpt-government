@@ -640,7 +640,7 @@ class CacheManager
         } elseif ($this->config['serialization_method'] === 'igbinary' && extension_loaded('igbinary')) {
             return igbinary_unserialize($data);
         } else {
-            return unserialize($data);
+            return unserialize($data, ['allowed_classes' => false]);
         }
     }
 

@@ -29,30 +29,29 @@ That's it! The platform will be running with all services configured automatical
 ### Option 2: Manual Setup
 
 ```bash
-# Install dependencies
+# Install PHP and JavaScript dependencies
 composer install
 npm install
 
-# Copy environment configuration
+# Copy environment configuration, then set the DB_* values in .env
 cp .env.example .env
 
-# Generate application key
-php artisan key:generate
+# Create the database schema
+php src/php/migrations/migrate.php
 
-# Run migrations
-php artisan migrate
-
-# Start development server
-php artisan serve
+# Start the development server (from the project root; PHP 8.2+)
+php -S localhost:8000 -t public public/index.php
 ```
+
+With `APP_ENV=local` and no database configured, a demo admin login is available: `admin@gov.local` / `password`. This login is disabled in every other environment.
 
 ## 📋 What Makes TPT Special
 
 ### 🎯 **Built for Government Agencies**
-- **Compliance-Ready**: GDPR, FedRAMP, and government security standards
+- **Compliance-Oriented**: Audit logs, data retention and GDPR-related features. Certification is the responsibility of the operating agency.
 - **Multi-Tenant**: Support multiple government departments
 - **Audit Trails**: Complete logging for compliance and transparency
-- **Accessibility**: WCAG 2.1 AA compliant for all users
+- **Accessibility**: Built with WCAG 2.1 AA as the target. Automated checks exist; the platform has not been independently audited.
 
 ### 🤖 **AI-Powered Features**
 - **Document Analysis**: Automatic processing of government forms
@@ -64,7 +63,7 @@ php artisan serve
 - **Modular Architecture**: Easy to extend and customize
 - **RESTful APIs**: Well-documented API endpoints
 - **Plugin System**: Add custom functionality without core changes
-- **Modern Tech Stack**: PHP 8.2, React, MySQL, Redis
+- **Modern Tech Stack**: PHP 8.2, vanilla JavaScript PWA, MySQL 8.0, Redis (optional)
 
 ### 📱 **Citizen-Centric Design**
 - **Progressive Web App**: Works offline and on mobile
@@ -77,7 +76,7 @@ php artisan serve
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
 │   Web Frontend  │    │   API Gateway   │    │  Admin Portal   │
-│   (React PWA)   │◄──►│   (Nginx)       │◄──►│  (Vue.js)       │
+│ (Vanilla JS PWA)│◄──►│   (Nginx)       │◄──►│  (PHP pages)    │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
          │                        │                        │
          └────────────────────────┼────────────────────────┘
@@ -141,23 +140,16 @@ php artisan serve
 
 ## 🚀 Deployment Options
 
-### 🌊 **Digital Ocean (Recommended for Government)**
+### 🌊 **Digital Ocean**
 ```bash
-# 15-minute deployment with full government compliance
-# Follow our complete guide: docs/deployment/digital-ocean.md
+# Follow the guide: docs/deployment/digital-ocean.md
 
-# Quick start:
 git clone https://github.com/PhillipC05/tpt-government.git
 cd tpt-government
 ./deploy.sh deploy
 ```
 
-**Why Digital Ocean?**
-- ✅ FedRAMP Moderate Authorized
-- ✅ HIPAA Compliant
-- ✅ Starting at $12/month
-- ✅ 99.99% uptime SLA
-- ✅ Government P-Card accepted
+Hosting providers publish their own compliance certifications and pricing. Check those directly before choosing a provider; this project does not certify them.
 
 ### 🐳 **Docker (Simplest)**
 ```bash
@@ -179,10 +171,11 @@ kubectl apply -f k8s/hpa.yaml
 
 ### 🏢 **Traditional Hosting**
 ```bash
-# Manual installation
+# Manual installation (see Option 2 in Quick Start)
 composer install
-php artisan migrate
-php artisan serve
+cp .env.example .env   # then edit .env
+php src/php/migrations/migrate.php
+# Point the web server's document root at public/ (public/.htaccess routes requests)
 ```
 
 ### ☁️ **Major Cloud Providers (Detailed Guides)**
@@ -208,22 +201,16 @@ php artisan serve
 
 ## 📚 Documentation
 
-### For Users
-- **[User Guide](docs/user/README.md)**: Complete user manual
-- **[Video Tutorials](docs/user/videos/)**: Step-by-step video guides
-- **[FAQ](docs/user/faq.md)**: Frequently asked questions
-
-### For Administrators
-- **[Installation Guide](docs/admin/installation.md)**: Detailed setup instructions
-- **[Configuration Guide](docs/admin/configuration.md)**: System configuration
-- **[Security Guide](docs/admin/security.md)**: Security best practices
-- **[Troubleshooting](docs/admin/troubleshooting.md)**: Common issues and solutions
+### For Users and Administrators
+- **[Getting Started](docs/getting-started.md)**: Setup and first steps
+- **[Quick Start for Admins](docs/admin/quick-start.md)**: Admin essentials
+- **[FAQ](docs/faq.md)**: Frequently asked questions
 
 ### For Developers
-- **[API Documentation](docs/api/README.md)**: Complete API reference
-- **[Plugin Development](docs/dev/plugins.md)**: Create custom plugins
-- **[Integration Guide](docs/dev/integration.md)**: Third-party integrations
-- **[Contributing Guide](docs/dev/contributing.md)**: Development workflow
+- **[API Documentation](docs/api/README.md)**: API reference
+- **[Deployment guides](docs/deployment/README.md)**: Cloud and container deployment
+
+Planned guides (user manual, security guide, plugin development, contributing) are tracked in [todo.md](todo.md).
 
 ## 🔧 System Requirements
 
@@ -275,10 +262,7 @@ php artisan serve
 ## 📈 Performance
 
 ### Benchmarks
-- **Concurrent Users**: 10,000+ simultaneous users
-- **Response Time**: < 200ms average
-- **Uptime**: 99.9% availability
-- **Throughput**: 1,000+ requests/second
+Not yet measured for this release. Previous figures in this README had no supporting test, so they were removed. Benchmark tooling is in `artillery.yml` and `benchmarks/`; published results are tracked in [todo.md](todo.md).
 
 ### Optimization Features
 - ✅ Redis Caching
@@ -317,6 +301,7 @@ We welcome contributions from the community! Please see our [Contributing Guide]
 ```bash
 # Clone repository
 git clone https://github.com/PhillipC05/tpt-government.git
+cd tpt-government
 
 # Install dependencies
 composer install
@@ -324,24 +309,37 @@ npm install
 
 # Setup development environment
 cp .env.example .env
-php artisan key:generate
-php artisan migrate
+php src/php/migrations/migrate.php
 
 # Start development servers
-npm run dev
-php artisan serve
+npm run dev                                    # front-end on http://localhost:3000
+php -S localhost:8000 -t public public/index.php   # application
 ```
 
 ### Testing
 ```bash
-# Run all tests
+# PHP
 composer test
-
-# Run specific test suites
 composer test:unit
 composer test:integration
-composer test:e2e
+
+# JavaScript
+npm test
+npm run lint
+
+# End-to-end (Cypress, needs a running app)
+npm run test:e2e
 ```
+
+Current status of the test suites is tracked in [todo.md](todo.md) (P2 "Tests").
+
+## ⚠️ Known Limitations
+
+This is a pre-release codebase. Before relying on it in production, read [todo.md](todo.md). The main open items are:
+
+- Most of the 62 department modules are not yet connected to HTTP routes.
+- The PHP and JavaScript test suites do not yet pass.
+- Feature claims in the sections above (for example the security feature list) are being verified; treat any item without a test or doc as unconfirmed.
 
 ## 📄 License
 

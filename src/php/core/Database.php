@@ -18,7 +18,7 @@ class Database
     /**
      * Database configuration
      */
-    private array $config;
+    protected array $config;
 
     /**
      * Connection status
@@ -60,6 +60,32 @@ class Database
      * @return bool True if connected successfully
      * @throws \Exception If connection fails
      */
+    /**
+     * Build a PDO DSN from the connection config.
+     *
+     * Credentials are NOT placed in the DSN: they are passed to the PDO
+     * constructor separately so they do not appear in error messages or logs.
+     *
+     * Supported drivers: 'mysql' (default, matches the migrations and
+     * docker-compose) and 'pgsql'.
+     *
+     * @param array $config Connection settings (driver, host, port, database)
+     * @return string
+     */
+    public static function buildDsn(array $config): string
+    {
+        $driver = strtolower($config['driver'] ?? 'mysql');
+        $host = $config['host'] ?? 'localhost';
+        $port = $config['port'] ?? ($driver === 'pgsql' ? 5432 : 3306);
+        $database = $config['database'] ?? 'tpt_government';
+
+        return match ($driver) {
+            'mysql' => sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $database),
+            'pgsql' => sprintf('pgsql:host=%s;port=%s;dbname=%s', $host, $port, $database),
+            default => throw new \InvalidArgumentException("Unsupported database driver '{$driver}'"),
+        };
+    }
+
     public function connect(): bool
     {
         if ($this->connected) {
@@ -67,14 +93,7 @@ class Database
         }
 
         try {
-            $dsn = sprintf(
-                'pgsql:host=%s;port=%s;dbname=%s;user=%s;password=%s',
-                $this->config['host'],
-                $this->config['port'],
-                $this->config['database'],
-                $this->config['username'],
-                $this->config['password']
-            );
+            $dsn = self::buildDsn($this->config);
 
             $options = array_merge([
                 \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
@@ -158,7 +177,9 @@ class Database
     public function select(string $query, array $params = []): array
     {
         $stmt = $this->query($query, $params);
-        return $stmt->fetchAll();
+        // Explicit fetch mode: PDO's default (FETCH_BOTH) adds numeric keys, which
+        // would let a value unset by name (e.g. password_hash) survive in the result.
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
     }
 
     /**
@@ -171,7 +192,7 @@ class Database
     public function selectOne(string $query, array $params = []): ?array
     {
         $stmt = $this->query($query, $params);
-        $result = $stmt->fetch();
+        $result = $stmt->fetch(\PDO::FETCH_ASSOC);
         return $result ?: null;
     }
 

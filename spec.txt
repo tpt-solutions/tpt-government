@@ -1,0 +1,413 @@
+TPT GOVERNMENT PLATFORM - IMPROVEMENT SPECIFICATION
+====================================================
+Status:   Draft v0.1
+Date:     2026-12-06
+Scope:    Repository review follow-up: reliability, security, usability,
+          automation, adoption, and new capabilities.
+Companion file: todo.md (the prioritised task list for this spec)
+
+
+1. PURPOSE
+----------
+Make the TPT Government Platform something an agency can install, try,
+trust, and extend in hours rather than weeks. The platform already has a
+large amount of code (about 186,000 lines of PHP across 151 core files and
+62 department modules). The main problems are not missing breadth. They are:
+
+  - parts of the code are not reachable from the running application,
+  - the build, test and deployment files reference files that do not exist,
+  - several security defaults are unsafe for production,
+  - there is no guided path from "clone" to "a working service".
+
+This spec defines what "fixed" means for each of these, and what to add next.
+
+
+2. CURRENT STATE (VERIFIED FROM THE REPOSITORY)
+-----------------------------------------------
+Verified by reading files and searching the tree. Anything not listed as
+verified is a claim from the README that has not been checked.
+
+2.1 Application surface
+  - src/php/core/Application.php registers 9 routes in total:
+    /api/health, /api/auth/login, /api/auth/logout, /api/user/profile,
+    /, /login, /dashboard, /admin.
+  - The 62 department module classes (src/php/modules/**/*Module.php) are
+    not instantiated by any route or core class. The only reference to
+    "new XModule()" outside the modules is a code-generator template in
+    src/php/modules/ModuleBaseFramework.php.
+  - Result: the citizen services in the README (passports, licences,
+    building consents, and so on) cannot be reached over HTTP.
+
+2.2 Frontend
+  - public/js is vanilla JavaScript (components.js describes itself as
+    "React-like ... without external dependencies").
+  - The README says React and Vue. That is incorrect.
+  - public/ has no 404.html or 500.html, although public/index.php tries to
+    include 500.html.
+
+2.3 Build, test and deploy
+  - Dockerfile copies composer.lock, which is not in the repository.
+  - Dockerfile and docker-compose.yml expect docker/ (apache, nginx, mysql,
+    redis configs). The docker/ directory does not exist.
+  - Dockerfile runs `npm run build` (webpack). There is no webpack config.
+  - Dockerfile and docker-compose.yml health checks call /health. The only
+    health route is /api/health.
+  - Dockerfile base image is php:8.1-apache. README says PHP 8.2.
+  - composer.json requires PHP >=8.1 and ext-redis, ext-memcached, ext-gd,
+    ext-zip as hard requirements.
+  - composer scripts include `security` (needs phpstan-security.neon, which
+    does not exist) and README mentions `composer test:e2e`, which is not
+    defined.
+  - CI (.github/workflows/ci-cd.yml) runs `php artisan key:generate` and
+    `php artisan migrate`. There is no artisan file.
+  - CI runs `npm run type-check`. That script is not in package.json.
+  - CI triggers on branches main and develop. The default branch is master.
+  - CI installs tools with `composer require --dev` at run time, so the
+    build changes composer.json during CI.
+  - package.json jest config uses `moduleNameMapping`. Jest expects
+    `moduleNameMapper`, so the path aliases are silently ignored.
+  - Legacy/duplicate implementations exist side by side (verified by file
+    names): AccessibilityManager and AccessibilityManagerRefactored;
+    LaborModule and LaborModuleRefactored; ServiceModule and
+    ServiceModuleOptimized; Router and RouterOptimized (Application uses
+    router.optimized); Database, DatabaseOptimized, DatabaseOptimizer and
+    DatabaseQueryOptimizer; KPIManager in both Analytics/ and Services/;
+    UserBehaviorTracker in both Analytics/ and Services/; four cache
+    managers (CacheManager, AdvancedCacheManager, ModuleCacheManager,
+    Cache/MultiLayerCache).
+
+2.4 Security (verified by reading code)
+  - public/index.php sets display_errors=1 and error_reporting(E_ALL)
+    unconditionally, so stack traces reach users in production.
+  - Session cookie_secure is tied to $_SERVER['HTTPS']. Behind a TLS
+    terminating proxy or an ingress (nginx, Kubernetes), HTTPS is not seen
+    by PHP, so the Secure flag is not set.
+  - unserialize() is used on data read from cache files and cache rows:
+    src/php/core/Cache/MultiLayerCache.php (lines 600, 657, 672, 689, 812),
+    src/php/core/AdvancedCacheManager.php (656),
+    src/php/core/CacheManager.php (643),
+    src/php/core/Cache/CacheWarmingStrategies.php (490).
+    If an attacker can write to a cache file or table, this is a PHP object
+    injection risk.
+  - I could not find CSRF middleware or the rate-limit middleware applied to
+    /api/auth/login in the route wiring in Application.php. Confirm before
+    relying on this either way.
+  - k8s/secrets.yaml contains an internal-looking hostname in a base64 value
+    with a plaintext comment. Low severity, but it should not be committed.
+  - tpt-government-v1.0.0.zip (2.9 MB) is committed at the repository root.
+  - src/php/core/Documentation is an empty (0-byte) file next to the
+    DocumentationGenerator class.
+
+2.5 Documentation
+  - README links to 10 documents that do not exist, including
+    docs/user/README.md, docs/admin/installation.md,
+    docs/admin/troubleshooting.md, docs/dev/plugins.md,
+    docs/dev/integration.md and docs/dev/contributing.md.
+  - README Quick Start Option 2 (`php artisan ...`) does not match this
+    codebase.
+  - README performance numbers (10,000+ concurrent users, <200 ms, 1,000+
+    req/s) and compliance claims (FedRAMP, HIPAA, "FedRAMP Moderate
+    Authorized" for a hosting provider) are not backed by anything in the
+    repository. They must either be evidenced or removed. Compliance
+    certifications belong to a provider or an agency, not to this code.
+
+2.6 Testing
+  - 22 test files. About 4,000 lines of PHP tests.
+  - Unit tests cover Auth, Database, and two department modules (Building
+    Consents and Traffic Parking). Most of the 62 modules have no tests.
+  - Jest has an 80% global coverage threshold. It has not been verified
+    that the suite meets it.
+
+
+3. GOALS AND NON-GOALS
+----------------------
+Goals (in priority order)
+  G1. A new contributor can run the platform locally and reach a working
+      page, with seeded demo data, in under 15 minutes.
+  G2. The shipped configuration is safe by default (errors hidden, secure
+      cookies behind proxies, no unsafe deserialisation).
+  G3. Every module that is advertised is reachable through a documented,
+      tested route, or is clearly marked as experimental.
+  G4. Build, test and deploy files all work from a clean clone.
+  G5. A department can start a new digital service from a template without
+      writing PHP from scratch.
+  G6. Automation catches the classes of defect found in this review before
+      they merge.
+
+Non-goals (for this spec)
+  - Rewriting the core framework.
+  - Adding a React or Vue front end. If the front end framework changes,
+    it is a separate decision.
+  - Achieving formal certifications (FedRAMP, ISO 27001, SOC 2). This spec
+    only makes certification possible.
+  - Replacing MySQL or Redis.
+
+
+4. REQUIREMENTS
+---------------
+
+4.1 Reliability and correctness (must)
+  R1. The application registers routes for every department module that
+      claims to be live. Routes are declared in one place (a route registry
+      file or per-module route files), not in Application.php.
+  R2. Health endpoint is available at a single path, /health, and the
+      Docker, compose and Kubernetes checks use that path. /api/health may
+      remain as an alias.
+  R3. Duplicate implementations are resolved. For each pair, one is the
+      canonical class, the other is removed or marked @deprecated with a
+      removal date. Application uses only the canonical class.
+  R4. Every file referenced by the build, deploy and CI config exists, or
+      the reference is removed. This includes composer.lock (commit it),
+      docker/, webpack config, the migration runner, and the security
+      config.
+  R5. The Docker image builds from a clean clone and starts healthy.
+
+4.2 Security (must)
+  S1. display_errors is off unless APP_DEBUG=true. Errors go to the log.
+  S2. Session cookies are Secure whenever the request is HTTPS, including
+      when TLS is terminated by a proxy (trust X-Forwarded-Proto only from
+      configured proxy addresses).
+  S3. No unserialize() on data from files, caches or the database. Use
+      JSON, or igbinary with allowed_classes=false.
+  S4. CSRF protection applies to every state-changing route. Login is rate
+      limited per IP and per account.
+  S5. Secrets are never committed. k8s/secrets.yaml is replaced with a
+      template and a sealed-secret or external-secret reference.
+  S6. Secret scanning and dependency audit run in CI and fail the build on
+      high-severity findings.
+
+4.3 Usability and adoption (must, unless marked should)
+  U1. A single command starts a demo: `docker compose --profile demo up`.
+      It seeds an admin user and sample data, and prints the URL and the
+      demo login.
+  U2. A first-run setup page (or CLI wizard) asks for the agency name,
+      admin account, and enabled modules, then writes .env and runs
+      migrations.
+  U3. Error pages exist for 404 and 500 and use the same look and feel.
+  U4. README links all resolve. A CI link check enforces this.
+  U5. README claims are either linked to evidence in the repository or
+      removed. Performance and compliance numbers are moved to a
+      "benchmarks" page with the test that produced them.
+  U6. Quick Start paths are tested: Docker demo, manual PHP install, and
+      Kubernetes dry-run.
+
+4.4 Templates and examples (must for G5)
+  T1. A `templates/` directory contains starter service templates. Each
+      template includes:
+        - form definition (fields, validation, help text),
+        - workflow definition (steps, roles, approvals, SLAs),
+        - notification text (email and SMS),
+        - sample data (fake, clearly marked),
+        - one automated test that submits and approves a case.
+  T2. Initial templates: licence or permit application, complaint or
+      service request, grant application, freedom-of-information (OIA/FOI)
+      request, and event permit.
+  T3. An `examples/hello-service/` project shows the smallest complete
+      service in under 100 lines.
+  T4. A generator command (`bin/tpt make:module <name>`) wraps
+      ModuleBaseFramework so a new module can be scaffolded from the
+      command line.
+
+4.5 Automation (should)
+  A1. CI runs on master and on pull requests to master. The branch names
+      are fixed to match the repository.
+  A2. CI does not modify composer.json. Tools are declared as dev
+      dependencies and installed from the lock file.
+  A3. Pre-commit hooks run the formatter, linter and secret scan on
+      staged files.
+  A4. Dependabot (or Renovate) opens dependency update pull requests.
+  A5. Release workflow builds and pushes a tagged image and an SBOM.
+  A6. OpenAPI spec is generated from route definitions and published with
+      each release (OpenAPIDocumentationGenerator already exists; wire it
+      into the build).
+  A7. Accessibility checks (lighthouserc.js, accessibility tester) run in
+      CI against the demo instance and fail on regressions.
+
+4.6 Testing (should)
+  Q1. Every module that is reachable over HTTP has at least one
+      integration test covering its happy path.
+  Q2. The 80% coverage threshold is measured and reported. If the current
+      suite is below it, the threshold is lowered to the measured value and
+      raised over time, rather than left failing.
+  Q3. Jest path aliases resolve (fix the moduleNameMapper key).
+
+
+5. NEW CAPABILITIES (INNOVATION PROPOSALS)
+------------------------------------------
+Each proposal lists the existing code it builds on, so effort can be
+estimated. Acceptance criteria are given so each can be verified.
+
+I1. Declarative service definitions ("service as YAML")
+    Builds on: FormsBuilderModule, WorkflowEngine, ModuleBaseFramework.
+    A service is described in one YAML file: fields, rules, workflow,
+    notifications, roles, SLAs. The platform generates the form, the
+    workflow state machine, the API endpoints, the admin screens, and a
+    test skeleton.
+    Acceptance: the licence template is defined in under 150 lines of YAML
+    and runs end to end with no PHP changes.
+
+I2. Plain-language and reading-level checker for forms and letters
+    Builds on: AIService, AccessibilityAuditEngine.
+    Checks each field label, help text and outgoing letter for reading
+    level and unclear wording, and suggests rewrites. Human approves all
+    changes. Plain-language is a common government requirement, so this is
+    useful well beyond this platform.
+    Acceptance: reports a Flesch-Kincaid grade for each text; flags text
+    above a configurable grade; never changes text without approval.
+
+I3. Explainable, human-overridable AI decisions
+    Builds on: AIService, AuditLogger, AuditTrailManager.
+    Every AI-assisted classification or recommendation stores: model and
+    version, input hash, output, short rationale, confidence, the human
+    who accepted or overrode it, and the reason. A reviewer view shows
+    this per case.
+    Acceptance: no AI output can change case status without a recorded
+    human action; the record can be exported for an audit.
+
+I4. Verifiable public transparency log
+    Builds on: AuditLogger. The Blockchain managers are not needed for this.
+    Publish a daily Merkle root of audit events (aggregate counts,
+    decisions, service times, never personal data). Anyone can check that a
+    published record was not changed afterwards. No blockchain needed.
+    Acceptance: a verification script given a record and a proof returns
+    true; tampering with the record returns false.
+
+I5. Citizen "find the right service" search in plain language
+    Builds on: AdvancedSearchManager, AIService (embeddings already
+    stubbed), the service registry.
+    A citizen types "my neighbour's tree is blocking my view" and gets the
+    matching service, with the form and the fee.
+    Acceptance: top-3 results include the correct service for a labelled
+    set of 50 test phrases (target 80%+). Results are logged and reviewed,
+    not auto-acted on.
+
+I6. Offline-first submission with resumable drafts
+    Builds on: public/sw.js, manifest.json, Queue/QueueManager.
+    Drafts save to IndexedDB. Submissions queue while offline and send
+    when the network returns, with a receipt number on success.
+    Acceptance: a form can be completed offline, closed, reopened, and
+    submitted once, with no duplicate submissions after retry.
+
+I7. Verifiable credentials for proof of identity or eligibility
+    Builds on: Blockchain/DIDManager, OAuthManager, MultiFactorAuth.
+    Let a department issue a signed credential (for example, "eligible for
+    concession card") that a citizen holds and presents to another service
+    without re-uploading documents. Use an open standard (W3C VC or OpenID4VC),
+    not a custom format.
+    Acceptance: a credential issued by one module is verified by another
+    module without calling the issuer at presentation time.
+
+I8. Policy what-if simulator
+    Builds on: PredictiveAnalyticsEngine, KPIManager, WorkflowEngine.
+    Before a fee or rule changes, run the proposed change against last
+    year's anonymised cases and show: volume, revenue, and SLA impact.
+    Acceptance: runs a fee change against a sample dataset in under 60
+    seconds and produces a one-page summary.
+
+I9. Automatic data retention and deletion by policy
+    Builds on: DataRetentionManager, GDPRCompliance, LegalHoldManager.
+    Retention rules are declared per service. Expired records are deleted or
+    anonymised on schedule, except where a legal hold applies. Each run is
+    logged.
+    Acceptance: a dry-run report lists what would be deleted; a live run
+    deletes exactly that list.
+
+I10. Synthetic data generator for demos, tests and training
+     Builds on: the existing fake-data patterns in tests and sample data.
+     Produces realistic, clearly fake citizens, cases and payments, with
+     seeded randomness so results are repeatable.
+     Acceptance: `bin/tpt seed --profile demo` produces the same data on
+     every run with the same seed.
+
+
+6. ADOPTION PATH
+----------------
+Three entry points, each with a clear finish line.
+
+  Try (15 minutes)     Docker demo with seeded data and one sample service.
+  Pilot (2-4 weeks)    One department, one service from a template, real
+                       users on a staging environment, own identity provider.
+  Production (1-3 mo)  Hardened deployment (Kubernetes or VM), compliance
+                       pack applied, monitoring, backup restore tested,
+                       operations runbook signed off.
+
+Each entry point has a page in docs/ with: prerequisites, steps, expected
+output, and "what to do if it fails".
+
+Compliance packs (optional add-ons, each a folder with a checklist and
+config): GDPR, NZ Privacy Act 2020 (if that is the target market), WCAG
+2.2 AA, and the agency's own records policy. A pack states what the
+platform does, what the agency must still do, and where the evidence is.
+
+
+7. ACCEPTANCE CRITERIA FOR THIS SPEC
+------------------------------------
+The spec is complete when:
+  - Every item in todo.md marked P0 or P1 is done and verified.
+  - From a clean clone, `docker compose --profile demo up` reaches a
+    healthy state and the demo login works (R5, U1).
+  - The CI pipeline passes on master with no references to missing files.
+  - A new service can be created from a template and submitted end to end
+    in the demo (T1, T2).
+  - Security items S1 to S4 have a test each that fails before the fix and
+    passes after.
+  - README links all resolve, and every performance or compliance claim
+    either links to evidence or has been removed (U4, U5).
+
+
+8. RISKS
+--------
+  - Scope creep. The innovation list is large. Only items I1, I2, I3 and I5
+    are recommended for the first release. The rest are backlog.
+  - Module consolidation may break callers. Each removal needs a
+    deprecation step first.
+  - The unserialize change (S3) can invalidate existing cache contents. Clear
+    caches during the upgrade; this is safe because caches are rebuildable.
+  - Government deployments may have their own identity and hosting rules.
+    The identity and hosting items need input from the agency.
+
+
+9. OPEN QUESTIONS (NEED A DECISION)
+-----------------------------------
+  Q-a. Which modules are live in the first release? Suggest: Building
+       Consents, Traffic and Parking, Business Licences, and Health Services
+       (they have the most code and existing tests).
+  Q-b. Target market and compliance pack: New Zealand (Privacy Act 2020,
+       domain suggests .co.nz) or another jurisdiction?
+  Q-c. Keep the vanilla JavaScript front end, or move to a framework?
+  Q-d. Is the Blockchain code (wallet, token, smart contract managers) meant
+       to be a supported feature? If not, move it to an experimental folder
+       and remove it from the README.
+  Q-e. Is the repository public? If so, the committed zip and the k8s
+       secrets template need review before the next push.
+
+
+10. IMPLEMENTATION STATUS (2026-12-07)
+--------------------------------------
+Work done against this spec, and what is still open. Details and checks
+are in todo.md.
+
+Done and verified by running the code:
+  - S1 to S4 (errors hidden, secure cookies behind proxies, no unsafe
+    unserialize on cache data, CSRF and rate limiting on login). Also:
+    auth and admin checks that did not exist, a hard-coded admin login
+    that was live without a database, a password-hash leak, session
+    fixation, and a rate-limit bypass through spoofed headers.
+  - R1 partly: the router matches routes (it did not before); module
+    routing itself is not done.
+  - R2 (health check path), R4 (missing build and deploy files created or
+    referenced files removed), R5 (Docker image builds and starts healthy).
+  - U1 partly: docker-compose demo profile not done; a single-command
+    Docker start works, but without seeded data.
+  - U3 (404 and 500 pages), U4 partly (dead README links replaced; CI link
+    check not added), U5 (README claims removed or qualified).
+  - Migrations apply cleanly to MySQL 8.0 (requirement G4).
+
+Still open (see todo.md for the full list):
+  - R1 module routing and R3 duplicate removal.
+  - 30 PHP files do not load (parse errors or duplicate declarations).
+  - PHPUnit, Jest and ESLint are failing.
+  - The users data model is inconsistent across code and schema.
+  - S5 (secret scanning) and A1 to A7 (automation) are in CI but have not
+    run on GitHub.
+  - Innovation items I1 to I10 and templates (T1 to T4) not started.

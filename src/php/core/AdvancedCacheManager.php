@@ -653,7 +653,7 @@ class AdvancedCacheManager
     private function decompressValue(string $compressed): mixed
     {
         $decompressed = gzuncompress($compressed);
-        return unserialize($decompressed);
+        return unserialize($decompressed, ['allowed_classes' => false]);
     }
 
     /**

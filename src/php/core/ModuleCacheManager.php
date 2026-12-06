@@ -377,7 +377,7 @@ class ModuleCacheManager
             return null;
         }
 
-        $data = unserialize(file_get_contents($filePath));
+        $data = unserialize(file_get_contents($filePath), ['allowed_classes' => false]);
 
         if ($this->isExpired($data)) {
             unlink($filePath);
@@ -605,10 +605,10 @@ class ModuleCacheManager
     private function uncompressData($data)
     {
         if (!$this->cacheConfig['cache_compression']) {
-            return unserialize($data);
+            return unserialize($data, ['allowed_classes' => false]);
         }
 
-        return unserialize(gzuncompress($data));
+        return unserialize(gzuncompress($data), ['allowed_classes' => false]);
     }
 
     private function cleanupMemoryCache()

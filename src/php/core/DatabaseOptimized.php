@@ -117,14 +117,7 @@ class DatabaseOptimized extends Database
     {
         $connectionId = uniqid('db_conn_', true);
 
-        $dsn = sprintf(
-            'pgsql:host=%s;port=%s;dbname=%s;user=%s;password=%s',
-            $this->config['host'],
-            $this->config['port'],
-            $this->config['database'],
-            $this->config['username'],
-            $this->config['password']
-        );
+        $dsn = \Core\Database::buildDsn($this->config);
 
         $options = array_merge([
             \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,

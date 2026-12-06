@@ -15,6 +15,16 @@ use Core\Interfaces\CacheInterface;
 class Application
 {
     /**
+     * Middleware names usable in route definitions
+     */
+    private const MIDDLEWARE = [
+        'auth' => \Core\Middleware\AuthMiddleware::class,
+        'admin' => \Core\Middleware\AdminMiddleware::class,
+        'csrf' => \Core\Middleware\CsrfMiddleware::class,
+        'ratelimit' => \Core\Middleware\RateLimitMiddleware::class,
+    ];
+
+    /**
      * Dependency injection container
      */
     private Container $container;
@@ -85,11 +95,16 @@ class Application
      */
     private function registerRoutes(): void
     {
+        // Health check at the path Docker, Compose and Kubernetes probe
+        $this->router->get('/health', [ApiController::class, 'health']);
+
         // API routes
         $this->router->group('/api', function($router) {
             $router->get('/health', [ApiController::class, 'health']);
-            $router->post('/auth/login', [AuthController::class, 'login']);
-            $router->post('/auth/logout', [AuthController::class, 'logout']);
+            $router->get('/csrf', [ApiController::class, 'csrfToken']);
+            // Login is throttled before the CSRF check so brute-force attempts are counted
+            $router->post('/auth/login', [AuthController::class, 'login'], ['ratelimit', 'csrf']);
+            $router->post('/auth/logout', [AuthController::class, 'logout'], ['csrf']);
             $router->get('/user/profile', [UserController::class, 'profile'], ['auth']);
         });
 
@@ -197,11 +212,24 @@ class Application
      */
     private function executeMiddleware(string $middlewareName): void
     {
-        $middlewareClass = 'Middleware\\' . ucfirst($middlewareName) . 'Middleware';
+        // Fail closed: an unknown middleware name is a configuration error and
+        // must never be silently skipped (that would leave a route unprotected).
+        $middlewareClass = self::MIDDLEWARE[$middlewareName] ?? null;
+        if ($middlewareClass === null || !class_exists($middlewareClass)) {
+            throw new \RuntimeException("Unknown middleware '{$middlewareName}' referenced by a route");
+        }
 
-        if (class_exists($middlewareClass)) {
-            $middleware = new $middlewareClass();
-            $middleware->handle($this->request, $this->response);
+        $middleware = new $middlewareClass();
+
+        // Middleware either calls $next (continue) or ends the request by sending
+        // its own response (Response::send() exits). If it does neither, stop here.
+        $proceeded = false;
+        $middleware->handle($this->request, $this->response, function () use (&$proceeded) {
+            $proceeded = true;
+        });
+
+        if (!$proceeded) {
+            $this->response->send();
         }
     }
 
@@ -217,7 +245,7 @@ class Application
         if ($this->request->isApiRequest()) {
             $this->response->json(['error' => 'Not Found'], 404);
         } else {
-            $this->response->html('<h1>404 Not Found</h1><p>The requested page was not found.</p>');
+            $this->response->html('<h1>404 Not Found</h1><p>The requested page was not found.</p>', 404);
         }
     }
 
@@ -241,7 +269,7 @@ class Application
                 'message' => 'Something went wrong. Please try again later.'
             ], 500);
         } else {
-            $this->response->html('<h1>500 Internal Server Error</h1><p>Something went wrong. Please try again later.</p>');
+            $this->response->html('<h1>500 Internal Server Error</h1><p>Something went wrong. Please try again later.</p>', 500);
         }
     }
 

@@ -1,0 +1,177 @@
+# TODO - TPT Government Platform
+
+Companion to [spec.txt](spec.txt). Last updated 2026-12-07.
+
+Status key: **[x]** done and verified by a run · **[~]** done but not fully verified · **[ ]** open
+
+Priority key: **P0** security · **P1** build/deploy/run · **P2** correctness and tests · **P3** adoption and automation · **P4** new capabilities
+
+---
+
+## P0 - Security
+
+- [x] **Errors hidden by default.** `public/index.php` shows errors only when `APP_DEBUG=true`.
+- [x] **Auth and admin middleware did not exist.** Routes named `auth` and `admin` resolved to nothing and were skipped silently. Added `Core\Middleware\AuthMiddleware` and `AdminMiddleware`. `Application::executeMiddleware` now fails closed on an unknown name. *Verified: anonymous `/dashboard` → 302, `/api/user/profile` → 401; citizen `/admin` → 403, admin `/admin` → 200.*
+- [x] **Hard-coded admin login in any environment.** `AuthController::authenticateUser` accepted `admin@gov.local` / `password` whenever no database was connected. Now only when `APP_ENV` is `local` or `development`.
+- [x] **Password hash returned to clients.** `Database::selectOne/select` used PDO's default fetch mode, which adds numeric keys. Unsetting `password_hash` by name left it under key `"2"`. Now `FETCH_ASSOC`. *Verified: no `$2y$` string in login or profile responses.*
+- [x] **Login accepted no CSRF token.** `CsrfMiddleware` added to `/api/auth/login` and `/api/auth/logout`. New `GET /api/csrf`. `public/js/api.js` fetches and sends `X-CSRF-Token` on unsafe requests. *Verified: login without token → 403; with token → 200.*
+- [x] **Rate limiting did nothing.** Counters lived in a PHP array that is rebuilt every request. Now stored per client in `CACHE_PATH/ratelimit/`, and applied to login. *Verified: 6th login from one IP → 429.*
+- [x] **Rate limit bypass via `X-Forwarded-For`.** `Request::getClientIp` trusted client-supplied headers. Forwarded headers are now used only when `REMOTE_ADDR` is in `TRUSTED_PROXIES`. *Verified: rotating spoofed XFF from an untrusted peer still gets 429.*
+- [x] **Secure cookie missing behind TLS proxy.** `Request::detectSecure` honours `X-Forwarded-Proto` from trusted proxies only. *Verified: Secure flag set via trusted proxy; not set when an untrusted client sends the header.*
+- [x] **Session fixation.** `AuthController::login` regenerates the session ID on success.
+- [x] **`unserialize()` on cache data.** All 9 call sites now pass `['allowed_classes' => false]`. [~] Object injection is blocked, but JSON would be safer (see P2).
+- [x] **Internal hostname in committed secrets template.** `k8s/secrets.yaml` `db_host` replaced with a placeholder. [ ] Rename to `secrets.example.yaml` and update `k8s/deploy.sh`.
+- [x] **Release zip in git.** `tpt-government-v1.0.0.zip` is untracked (`git rm --cached`, staged, file kept on disk). `*.zip` ignored.
+- [~] **Secret scanning in CI.** gitleaks job added to `.github/workflows/ci-cd.yml`. Not yet run on GitHub.
+- [ ] **CORS wildcard on all `/api` routes.** `Application::handleCors` sends `Access-Control-Allow-Origin: *`. Restrict to configured origins.
+- [ ] **Create-first-admin procedure.** There is no command or wizard. Currently done by inserting a row with `password_hash()`. See P3.
+
+## P1 - Build, deploy and run
+
+- [x] **Health check path.** `/health` added as well as `/api/health`. Docker and Compose checks now resolve. *Verified: container `/health` → 200.*
+- [x] **`composer.lock` created.** `psr/container` added (it was used but not required). `blackfire/php-sdk ^1.38` removed (no matching release). `ext-redis` and `ext-memcached` moved to `suggest`. PHP floor set to 8.2.
+- [x] **`composer audit`** passes at lock time (no advisories). Replaces the abandoned `security` script that pointed at a missing config.
+- [x] **Entry point loads `vendor/autoload.php`** and a `.env` file (the README tells users to copy `.env.example`; nothing read it before).
+- [x] **Router never matched routes.** `Router` and `RouterOptimized` used private members across inheritance, so overrides never ran and state was null. Made the relevant members `protected`. *Verified: `/api/health` → 200.*
+- [x] **Wrong status codes.** 404 and 500 pages were sent with status 200. *Verified: unknown path → 404.*
+- [x] **Database defaulted to PostgreSQL.** `config/database.php` and `Database::connect` used `pgsql`, but the migrations, Compose file and README are MySQL. Default is now MySQL 8.0; DSN built by `Database::buildDsn`; password no longer placed in the DSN.
+- [x] **Main `database` service was broken.** `DatabaseOptimized::query()` returned a wrapper that violated its own `PDOStatement` return type, so every query failed. Container now uses plain `Database`; the optimized class is available as `database.optimized`. `Database::$config` changed to `protected` so the child class can read it.
+- [x] **Migrations run.** Added `src/php/migrations/migrate.php` (tracks applied files in `schema_migrations`) and `0000_users.sql`. Fixed MariaDB-only `ADD COLUMN IF NOT EXISTS`, the `DELIMITER` directive PDO cannot run, and a foreign-key type clash. *Verified on MySQL 8.0: fresh run applies 6 files; second run is a no-op.*
+- [~] **Migration failures are not transactional.** MySQL DDL commits implicitly, so a file that fails midway leaves partial changes and blocks re-running. Needs per-statement idempotency or a documented manual repair step.
+- [x] **Dockerfile fixed.** PHP 8.2; `npm ci` removed from the app stage (no lock file existed); missing `docker/` configs created; runtime directories (`cache`, `sessions`, `logs`, `backups`) created before `chown`; `node` stage kept for `docker-compose.yml`; `production` target references in `docker-compose.prod.yml` changed to `app`. *Verified: `docker build --target app` succeeds.*
+- [x] **Apache front controller.** `public/.htaccess` added. Without it, every non-root route returned 404 under Apache.
+- [x] **Docker configs created.** `docker/apache/{000-default,dev,prod}.conf`, `docker/nginx/{nginx,default}.conf`, `docker/redis/redis.conf`, `docker/mysql/conf.d/tpt.cnf`, plus README placeholders in `docker/mysql/init/` and `docker/nginx/ssl/`.
+- [x] **`.dockerignore`** added. The build context was 75 MB because local `vendor/` and `node_modules/` were sent.
+- [x] **Build script.** `npm run build` now states there is no build step (webpack config was missing). `dev` runs the static server.
+- [x] **`package-lock.json` generated** (`npm install`, Cypress binary skipped).
+- [x] **`package.json` Jest config.** `moduleNameMapping` → `moduleNameMapper`. Removed `@babel/preset-react` and webpack-only packages.
+- [x] **CI rewritten.** Triggers on `master`. Removed `php artisan`, `npm run type-check`, `composer require` at build time, and the deploy, ZAP and Nuclei jobs that pointed at placeholder hosts. Added PHP lint, `composer audit`, migrations applied twice, Docker build with `/health` check, Trivy, and GHCR publish on `master`. *Not yet run on GitHub.*
+- [~] **CI lint and test steps are non-blocking** (`continue-on-error`) until P2 test items are fixed.
+- [x] **`public/404.html` and `public/500.html`** added.
+- [x] **Empty `src/php/core/Documentation` file** removed.
+- [x] **Duplicate `_n()` function** in `Internationalization.php` renamed to `_number()` (file could not load).
+- [x] **Missing method in `AccessibilityManager.php`** duplicate stub removed (file could not load).
+- [x] **README corrected.** `php artisan` commands replaced with real ones; React/Vue replaced with vanilla JS; vendor certifications and benchmark numbers removed; dead doc links replaced; test commands fixed; known-limitations section added.
+- [ ] **README security feature list is unverified.** Items such as "End-to-End Encryption" and "Biometric Support" have no tests or docs. Mark as planned or add evidence.
+- [ ] **Missing docs.** User guide, admin installation, troubleshooting, plugin development and contributing guide are still absent. Planned in the README.
+
+## P2 - Correctness, tests and maintainability
+
+### Files that do not load (30 files, found with `php -l`)
+These fail at parse or declaration time. Nothing in the running app loads them today, because no route reaches the modules, but any `require` of them is a fatal error.
+
+- [ ] **Core (5):** `APIMarketplaceManager.php` (duplicate `generateAPIKey`), `MobileAppManager.php` (duplicate `createAppVersion`), `RegulatoryReportingManager.php` (duplicate `validateReportData`), `Blockchain/TokenManager.php` (parse error line 920), `DocumentationGenerator.php` (unclosed `[` line 1002).
+- [ ] **Modules (25):**
+  - Parse errors (unclosed braces, brackets or parens, or `class`/`++` used as a variable): `modules/CommonServiceComponents.php`, `modules/ModuleBaseFramework.php` (the module generator), `modules/ModuleIntegrationLayer.php`, `BuildingConsents/BuildingConsentsModule.php`, `CourtsJustice/CourtsModule.php`, `ImmigrationCitizenship/ImmigrationModule.php`, `IntegrationTesting/IntegrationTestModule.php`, `PoliceLawEnforcement/PoliceModule.php`, `PostalServices/PostalServicesModule.php`, `PublicTransportation/PublicTransportationModule.php`, `RevenueTaxation/RevenueModule.php`, `Telecommunications/TelecommunicationsModule.php`, `TransportationInfrastructure/TransportationModule.php`.
+  - Duplicate method declarations: `BusinessLicenses/BusinessLicensesModule.php` (`getLicense`), `CodeEnforcement/CodeEnforcementModule.php` (`createEnforcementCase`), `EnvironmentalPermits/EnvironmentalPermitsModule.php` (`createEnvironmentalPermit`), `HealthSafety/HealthSafetyModule.php` (`createHealthSafetyInspection`), `InspectionsManagement/InspectionsManagementModule.php` (`completeInspection`), `SocialServices/SocialServicesModule.php` (`updateBenefitApplication`), `WasteManagement/WasteManagementModule.php` (`sendEnvironmentalAlert`).
+  - Constant expressions that PHP rejects (usually an `enum`, `const` or default value that calls a function): `BuildingConsents/BuildingConsentsPlugin.php`, `BusinessLicenses/BusinessLicensesPlugin.php`, `PropertyServices/PropertyServicesModule.php`, `TrafficParking/TrafficParkingPlugin.php`, `WasteManagement/WasteManagementPlugin.php`.
+- [ ] **Decide per file:** repair, or move to `src/php/experimental/` and exclude from autoload. Duplicates need the correct copy chosen by reading both.
+
+### Modules not reachable
+- [ ] Build a route registry and mount each live module under its own prefix. 62 module classes exist; none is routed.
+- [ ] Add a `status` (`live`, `beta`, `experimental`) to each module and show only `live` by default.
+- [ ] Module generator (`ModuleBaseFramework`) is itself a broken file (see above).
+
+### Duplicate implementations (none removed yet)
+- [ ] `AccessibilityManager` vs `Accessibility/AccessibilityManagerRefactored`
+- [ ] `LaborModule` vs `LaborModuleRefactored`
+- [ ] `ServiceModule` vs `ServiceModuleOptimized`
+- [ ] `Router` vs `RouterOptimized` (the app uses `router.optimized`; the base class is still used by it)
+- [ ] `Database`, `DatabaseOptimized`, `DatabaseOptimizer`, `DatabaseQueryOptimizer`
+- [ ] `KPIManager` and `UserBehaviorTracker` in both `Analytics/` and `Services/`
+- [ ] Predictive analytics: `PredictiveAnalyticsEngine`, `PredictiveAnalyticsService`, `MLPredictiveAnalyticsManager`, `MLProcessor`
+- [ ] Cache: `CacheManager`, `AdvancedCacheManager`, `ModuleCacheManager`, `Cache/MultiLayerCache`
+
+### Database and schema
+- [ ] **Reconcile the users model.** `Core\Auth` uses `name` and a JSON `roles` list. Migrations expect `first_name`, `last_name` and a singular `role`. `tests/schema/test_schema.sql` uses `username`, `role`, `status`. `0000_users.sql` currently carries all of them; pick one.
+- [ ] **`DatabaseOptimized` is still broken.** Its `query()` returns a wrapper, not a `PDOStatement`. Fix or delete; the app now uses plain `Database`.
+- [ ] **Replace `unserialize()` with JSON** in the cache layer (P0 hardening is in place; JSON removes the risk entirely).
+- [ ] **PSR-4 mismatch.** `composer.json` maps `TPT\` to `src/php/`, but core classes are `Core\*` and many modules declare namespaces that do not match their folders. Composer skips them with warnings.
+
+### Tests
+- [ ] **PHPUnit does not start.** `tests/bootstrap.php` uses `TPT\Core\Autoloader`, but the source defines `Core\Autoloader`, and the file is loaded twice (`Cannot redeclare class`). Fix the namespace and bootstrap, then run the suite.
+- [ ] **Jest: 39 failing tests** in `tests/Unit/Utils/` (`ValidationUtils.test.js`, `DOMUtils.test.js`).
+- [ ] **ESLint: 89 errors** in `public/js/` (mostly `no-useless-escape` and unused variables). Remove `continue-on-error` in CI once fixed.
+- [ ] Add a smoke test per live module.
+- [ ] Add regression tests for each P0 item above (the checks were run by hand, not kept in the repo).
+- [ ] Jest coverage threshold (80%) not measured.
+
+### Other code issues
+- [ ] **Placeholder stubs.** Many methods contain only `/* Implementation */`. Count and list before the next release.
+- [ ] **Unfinished authentication.** `src/php/core/Controllers/ConfigurationManagementController.php` has TODOs at lines 437 (authentication integration) and 466 (template system). Check whether its endpoints are reachable.
+- [ ] **PHP 8.4 deprecation notices** (implicit nullable parameters, e.g. `Request::validate`). Use `?type` declarations.
+- [ ] `DatabaseOptimized` logs warnings about null config when no database is configured.
+
+## P3 - Usability, adoption and automation
+
+### Getting started
+- [ ] **Demo profile.** `docker compose --profile demo up` with seeded admin and sample data.
+- [ ] **Create-first-admin command** (`bin/tpt user:create`). Currently a manual SQL insert.
+- [ ] **Setup wizard** for agency name, admin account and enabled modules.
+- [ ] **`bin/tpt` CLI** with `make:module`, `seed`, `migrate`, `health`.
+- [ ] **Migrate `docs/getting-started.md`** to the real commands and test them from a clean clone.
+
+### Templates and examples (spec 4.4)
+- [ ] `templates/licence-application/`, `service-request/`, `grant-application/`, `foi-request/`, `event-permit/`
+- [ ] `examples/hello-service/` (under 100 lines)
+
+### Migration and integration help
+- [ ] CSV import with dry-run report
+- [ ] Example ticketing connector (ServiceNow or Jira Service Management)
+- [ ] OIDC guide (Entra ID, Google Workspace, Keycloak), tested config
+
+### Automation
+- [ ] Pre-commit hooks: formatter, linter, secret scan
+- [ ] Dependabot or Renovate
+- [ ] Release workflow: tagged image, SBOM, OpenAPI spec
+- [ ] Generate OpenAPI spec from routes (`OpenAPIDocumentationGenerator.php` exists but is not wired in)
+- [ ] Accessibility gate in CI (`lighthouserc.js`, `tests/Accessibility/`)
+- [ ] Branch protection on `master` (require CI, one review)
+- [ ] `public/offline.html` and Lighthouse PWA run
+
+## P4 - New capabilities (spec.txt section 5)
+
+Start with I1, I2, I3 and I5. Backlog:
+
+- [ ] I1 Declarative service definitions
+- [ ] I2 Plain-language and reading-level checker
+- [ ] I3 Explainable, human-overridable AI decisions
+- [ ] I4 Public transparency log
+- [ ] I5 Plain-language citizen search for services
+- [ ] I6 Offline-first drafts and submission queue
+- [ ] I7 Verifiable credentials (W3C VC or OpenID4VC)
+- [ ] I8 Policy what-if simulator
+- [ ] I9 Retention and deletion driven by per-service policy
+- [ ] I10 Seeded synthetic data generator
+
+## Open decisions (spec.txt section 9)
+
+Defaults applied where the recommendation was clear. Items marked "not applied" still need your decision.
+
+- [x] Q-c Front end: keep vanilla JavaScript (README corrected to match).
+- [x] Q-e Repository visibility: zip untracked, secrets template sanitised. Confirm before making the repo public.
+- [ ] Q-a Live modules: not applied. Suggested first set: Building Consents, Traffic and Parking, Business Licences, Health Services. Note that Building Consents and Traffic and Parking are among the files that do not load.
+- [ ] Q-b Target jurisdiction and compliance pack: not applied.
+- [ ] Q-d Blockchain code: not applied. Recommendation is to move `src/php/core/Blockchain/` and related managers to an experimental folder.
+
+---
+
+## Verification log (2026-12-07)
+
+| Check | How | Result |
+|---|---|---|
+| Smoke tests, PHP built-in server | `curl` against `php -S` (production and local modes) | Pass: health, 404, auth redirects, 401, CSRF, rate limit, trusted proxy, secure cookie |
+| Docker app image | `docker build --target app .` | Pass |
+| Container health | `curl /health` on the image | Pass (200) |
+| Container auth and roles | Logins against MySQL 8.0 container: admin, citizen, wrong password, unknown user | Pass |
+| Password hash not exposed | Grep login and profile responses for `$2y$` | Pass (none) |
+| Migrations, fresh | `migrate.php` on empty MySQL 8.0 | Pass: 6 files |
+| Migrations, re-run | Same command again | Pass: no-op |
+| Composer lock and vendor | `composer update --ignore-platform-reqs` (dev dependencies included) | Pass. Platform checks overridden locally because `ext-zip` is missing on this machine |
+| `composer audit` | At lock generation | Pass (no advisories) |
+| PHP syntax, all files | `php -l` per file | **Fail: 30 files** (see P2) |
+| ESLint | `npm run lint` | **Fail: 89 errors** |
+| Jest | `npx jest` | **Fail: 39 tests** |
+| PHPUnit | `vendor/bin/phpunit --testsuite Unit` | **Fail: bootstrap fatal** |
+| GitHub Actions | Not run | Not verified |
+| Trivy / gitleaks | Not run locally | Not verified |

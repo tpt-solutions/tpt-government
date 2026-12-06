@@ -63,6 +63,9 @@ class RateLimitMiddleware implements MiddlewareInterface
         $clientId = $this->getClientIdentifier($request);
         $endpoint = $this->getEndpointType($request);
 
+        // Counters persist between requests (PHP does not share memory between them)
+        $this->loadKey($this->getStorageKey($clientId, $endpoint));
+
         // Check rate limit
         if ($this->isRateLimited($clientId, $endpoint)) {
             return $this->handleRateLimitExceeded($response, $clientId, $endpoint);
@@ -167,6 +170,57 @@ class RateLimitMiddleware implements MiddlewareInterface
         if (count($this->limits[$key]) > $limit['requests'] * 2) {
             $this->limits[$key] = array_slice($this->limits[$key], -$limit['requests']);
         }
+
+        $this->saveKey($key);
+    }
+
+    /**
+     * Path of the file that stores request timestamps for one client/endpoint key.
+     *
+     * @param string $key Storage key
+     * @return string
+     */
+    private function storagePath(string $key): string
+    {
+        $dir = (defined('CACHE_PATH') ? CACHE_PATH : sys_get_temp_dir()) . '/ratelimit';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0700, true);
+        }
+
+        return $dir . '/' . hash('sha256', $key) . '.json';
+    }
+
+    /**
+     * Load stored request timestamps for a key into memory.
+     *
+     * @param string $key Storage key
+     * @return void
+     */
+    private function loadKey(string $key): void
+    {
+        $path = $this->storagePath($key);
+        $data = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
+
+        $this->limits[$key] = is_array($data) ? array_map('intval', $data) : [];
+    }
+
+    /**
+     * Persist request timestamps for a key. Empty keys are removed.
+     *
+     * @param string $key Storage key
+     * @return void
+     */
+    private function saveKey(string $key): void
+    {
+        $path = $this->storagePath($key);
+        $timestamps = array_values($this->limits[$key] ?? []);
+
+        if (empty($timestamps)) {
+            @unlink($path);
+            return;
+        }
+
+        file_put_contents($path, json_encode($timestamps), LOCK_EX);
     }
 
     /**

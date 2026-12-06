@@ -205,6 +205,36 @@ class CsrfMiddleware implements MiddlewareInterface
     }
 
     /**
+     * Return the session's CSRF token, creating it if needed.
+     * Used by GET /api/csrf so JavaScript clients can obtain a token before
+     * their first state-changing request.
+     *
+     * @return string
+     */
+    public static function issueToken(): string
+    {
+        $token = self::getToken();
+        if ($token === null || self::isExpired()) {
+            $token = bin2hex(random_bytes(32));
+            Session::set(self::TOKEN_NAME, [
+                'token' => $token,
+                'expires' => time() + self::TOKEN_EXPIRY
+            ]);
+        }
+
+        return $token;
+    }
+
+    /**
+     * @return bool
+     */
+    private static function isExpired(): bool
+    {
+        $tokenData = Session::get(self::TOKEN_NAME);
+        return !isset($tokenData['expires']) || $tokenData['expires'] < time();
+    }
+
+    /**
      * Get current CSRF token (for forms/templates)
      *
      * @return string|null

@@ -655,3 +655,4 @@ class UserBehaviorTracker
 
         return ($eventsPerSession * 0.6) + ($avgHourlyActivity * 0.4);
     }
+}

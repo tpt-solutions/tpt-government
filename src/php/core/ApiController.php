@@ -30,6 +30,17 @@ class ApiController extends Controller
     }
 
     /**
+     * Issue a CSRF token for the current session (JavaScript clients call this
+     * before their first state-changing request)
+     *
+     * @return void
+     */
+    public function csrfToken(): void
+    {
+        $this->json(['csrf_token' => \Core\Middleware\CsrfMiddleware::issueToken()]);
+    }
+
+    /**
      * Get API information
      *
      * @return void

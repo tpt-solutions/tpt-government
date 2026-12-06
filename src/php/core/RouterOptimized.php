@@ -64,7 +64,7 @@ class RouterOptimized extends Router
      * @param array $middleware The middleware array
      * @return self
      */
-    private function addRoute(string $method, string $path, $handler, array $middleware = []): self
+    protected function addRoute(string $method, string $path, $handler, array $middleware = []): self
     {
         // Apply group prefixes and middleware
         $fullPath = $this->applyGroupPrefix($path);

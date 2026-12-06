@@ -674,7 +674,6 @@ class AccessibilityManager
     private function setupLiveRegions(): void {/* Implementation */}
     private function setupTabOrder(): void {/* Implementation */}
     private function setupFocusManagement(): void {/* Implementation */}
-    private function setupKeyboardShortcuts(): void {/* Implementation */}
     private function setupSkipLinks(): void {/* Implementation */}
     private function setupColorContrast(): void {/* Implementation */}
     private function setupTextScaling(): void {/* Implementation */}

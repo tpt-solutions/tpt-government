@@ -51,6 +51,10 @@ class AuthController extends Controller
         $user = $this->authenticateUser($email, $password);
 
         if ($user) {
+            // Rotate the session ID on login to prevent session fixation.
+            // Session data (including the CSRF token) is preserved.
+            Session::regenerate(true);
+
             // Set session
             Session::authenticate($user['id'], $user);
 
@@ -118,8 +122,12 @@ class AuthController extends Controller
     private function authenticateUser(string $email, string $password): ?array
     {
         if (!$this->database) {
-            // For demo purposes, return mock user
-            if ($email === 'admin@gov.local' && $password === 'password') {
+            // Demo login exists only for local development. Without this check a
+            // production instance that failed to connect to its database would
+            // accept a known default admin password.
+            $env = getenv('APP_ENV') ?: 'production';
+            if (in_array($env, ['local', 'development'], true)
+                && $email === 'admin@gov.local' && $password === 'password') {
                 return [
                     'id' => 1,
                     'email' => $email,

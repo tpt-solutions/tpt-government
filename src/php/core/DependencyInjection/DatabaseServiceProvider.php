@@ -39,8 +39,16 @@ class DatabaseServiceProvider implements ServiceProviderInterface
             ];
         });
 
-        // Register main database connection
+        // Main database connection. Uses the plain Database class because
+        // DatabaseOptimized::query() returns a wrapper that does not satisfy its
+        // declared PDOStatement return type, so every query fails (see todo.md P2).
+        // The pooled version remains available as 'database.optimized'.
         $container->singleton('database', function ($container) {
+            $config = $container->get('database.config');
+            return new Database($config);
+        });
+
+        $container->singleton('database.optimized', function ($container) {
             $config = $container->get('database.config');
             $cache = null;
             try {

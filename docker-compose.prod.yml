@@ -6,7 +6,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      target: production
+      target: app
     container_name: tpt-gov-app
     restart: unless-stopped
     environment:
@@ -107,7 +107,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      target: production
+      target: app
     container_name: tpt-gov-worker
     restart: unless-stopped
     environment:
@@ -134,7 +134,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      target: production
+      target: app
     container_name: tpt-gov-scheduler
     restart: unless-stopped
     environment:

@@ -487,7 +487,7 @@ class PredictiveWarmingStrategy extends CacheWarmingStrategy
         // Generate predictions based on access frequency
         foreach ($accessCounts as $key => $count) {
             list($source, $params) = explode(':', $key, 2);
-            $params = unserialize($params);
+            $params = unserialize($params, ['allowed_classes' => false]);
 
             $predictions[] = [
                 'source' => $source,
