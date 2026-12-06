@@ -163,6 +163,14 @@ class DatabaseTest extends TestCase
         $this->assertSame('"a""b"', $this->database->quoteIdentifier('a"b'));
     }
 
+    public function testQuoteIdentifierUsesBackticksForMysql(): void
+    {
+        $mysql = new Database(['driver' => 'mysql', 'database' => 'x']);
+
+        $this->assertSame('`users`', $mysql->quoteIdentifier('users'));
+        $this->assertSame('`a``b`', $mysql->quoteIdentifier('a`b'));
+    }
+
     public function testGetStatsReportsLastQuery(): void
     {
         $this->database->select('SELECT COUNT(*) AS count FROM test_users');
@@ -192,5 +200,26 @@ class DatabaseTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
 
         Database::buildDsn(['driver' => 'oracle']);
+    }
+
+    /**
+     * Regression: array_merge() renumbered PDO's integer attribute keys, so the
+     * exception error mode and emulation settings were never applied.
+     */
+    public function testPdoOptionsKeepExceptionModeAndNoEmulation(): void
+    {
+        $options = Database::buildPdoOptions();
+
+        $this->assertSame(PDO::ERRMODE_EXCEPTION, $options[PDO::ATTR_ERRMODE]);
+        $this->assertFalse($options[PDO::ATTR_EMULATE_PREPARES]);
+        $this->assertSame(PDO::FETCH_ASSOC, $options[PDO::ATTR_DEFAULT_FETCH_MODE]);
+    }
+
+    public function testPdoOptionOverridesWinOverDefaults(): void
+    {
+        $options = Database::buildPdoOptions([PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT]);
+
+        $this->assertSame(PDO::ERRMODE_SILENT, $options[PDO::ATTR_ERRMODE]);
+        $this->assertFalse($options[PDO::ATTR_EMULATE_PREPARES]);
     }
 }

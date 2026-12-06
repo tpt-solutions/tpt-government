@@ -104,11 +104,9 @@ class AuthControllerTest extends TestCase
 
         // Mock Database class
         $this->database = $this->getMockBuilder(Database::class)
-            ->onlyMethods(['getConnection', 'selectOne'])
+            ->disableOriginalConstructor()
+            ->onlyMethods(['selectOne'])
             ->getMock();
-
-        $this->database->method('getConnection')
-            ->willReturn($this->pdo);
 
         // Mock Request class
         $this->request = $this->getMockBuilder(Request::class)
@@ -121,7 +119,12 @@ class AuthControllerTest extends TestCase
             ->getMock();
 
         // Create Auth controller instance
-        $this->authController = new AuthController($this->database, $this->request, $this->response);
+        // Controllers take a container; resolve the mocks through it
+        $container = new \Core\DependencyInjection\Container();
+        $container->singleton(Request::class, fn () => $this->request);
+        $container->singleton(Response::class, fn () => $this->response);
+        $container->singleton('database', fn () => $this->database);
+        $this->authController = new AuthController($container);
     }
 
     /**

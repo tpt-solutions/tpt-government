@@ -86,6 +86,27 @@ class Database
         };
     }
 
+    /**
+     * PDO options for a connection: exceptions on error, emulation off.
+     *
+     * array_replace() is used, not array_merge(): array_merge() renumbers integer
+     * keys, and PDO attributes are integers, so the options were silently dropped
+     * and errors were not raised.
+     *
+     * @param array $overrides Extra options from the connection config
+     * @return array
+     */
+    public static function buildPdoOptions(array $overrides = []): array
+    {
+        return array_replace([
+            \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+            \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
+            \PDO::ATTR_EMULATE_PREPARES => false,
+            \PDO::ATTR_PERSISTENT => false,
+            \PDO::ATTR_STRINGIFY_FETCHES => false,
+        ], $overrides);
+    }
+
     public function connect(): bool
     {
         if ($this->connected) {
@@ -95,15 +116,12 @@ class Database
         try {
             $dsn = self::buildDsn($this->config);
 
-            $options = array_merge([
-                \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
-                \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
-                \PDO::ATTR_EMULATE_PREPARES => false,
-                \PDO::ATTR_PERSISTENT => false,
-                \PDO::ATTR_STRINGIFY_FETCHES => false,
-            ], $this->config['options']);
-
-            $this->pdo = new \PDO($dsn, $this->config['username'], $this->config['password'], $options);
+            $this->pdo = new \PDO(
+                $dsn,
+                $this->config['username'],
+                $this->config['password'],
+                self::buildPdoOptions($this->config['options'])
+            );
             $this->connected = true;
 
             // Set charset
@@ -154,7 +172,7 @@ class Database
 
         try {
             $stmt = $this->pdo->prepare($query);
-            $stmt->execute($params);
+            $stmt->execute($this->normalizeParams($params));
 
             $this->lastQuery = $query;
             $this->queryTime = microtime(true) - $startTime;
@@ -165,6 +183,18 @@ class Database
             $this->logError($query, $params, $e);
             throw new \Exception('Database query failed: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * PDO binds false as '' and true as '1'. MySQL rejects '' for integer columns,
+     * so booleans are passed as 1 and 0.
+     *
+     * @param array $params
+     * @return array
+     */
+    private function normalizeParams(array $params): array
+    {
+        return array_map(static fn($value) => is_bool($value) ? (int) $value : $value, $params);
     }
 
     /**
@@ -340,6 +370,14 @@ class Database
      */
     public function quoteIdentifier(string $identifier): string
     {
+        // MySQL treats double quotes as string literals (unless ANSI_QUOTES is set),
+        // so it needs backticks. PostgreSQL and SQLite use standard double quotes.
+        $driver = strtolower($this->config['driver'] ?? 'mysql');
+
+        if ($driver === 'mysql') {
+            return '`' . str_replace('`', '``', $identifier) . '`';
+        }
+
         return '"' . str_replace('"', '""', $identifier) . '"';
     }
 

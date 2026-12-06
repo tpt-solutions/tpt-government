@@ -74,11 +74,9 @@ class ApiControllerTest extends TestCase
 
         // Mock Database class
         $this->database = $this->getMockBuilder(Database::class)
-            ->onlyMethods(['getConnection', 'selectOne'])
+            ->disableOriginalConstructor()
+            ->onlyMethods(['selectOne'])
             ->getMock();
-
-        $this->database->method('getConnection')
-            ->willReturn($this->pdo);
 
         $this->database->method('selectOne')
             ->willReturn(['count' => 5]); // Mock user count
@@ -93,7 +91,12 @@ class ApiControllerTest extends TestCase
             ->getMock();
 
         // Create API controller instance
-        $this->apiController = new ApiController($this->database, $this->request, $this->response);
+        // Controllers take a container; resolve the mocks through it
+        $container = new \Core\DependencyInjection\Container();
+        $container->singleton(Request::class, fn () => $this->request);
+        $container->singleton(Response::class, fn () => $this->response);
+        $container->singleton('database', fn () => $this->database);
+        $this->apiController = new ApiController($container);
     }
 
     /**
