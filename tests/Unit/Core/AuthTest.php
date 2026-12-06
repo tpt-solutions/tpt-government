@@ -1,6 +1,9 @@
 <?php
 /**
- * Unit tests for Auth class
+ * Unit tests for Core\Auth against the users and audit_logs schema of the migrations.
+ *
+ * Session-based behaviour (isAuthenticated, logout, current user) needs a live
+ * PHP session and is covered by scripts/smoke-test.php instead.
  *
  * @package TPT
  * @subpackage Tests
@@ -8,330 +11,265 @@
 
 namespace TPT\Tests\Unit\Core;
 
-use PHPUnit\Framework\TestCase;
 use Core\Auth;
-use Core\Database;
 use PDO;
+use PHPUnit\Framework\TestCase;
+use TPT\Tests\Support\SqliteDatabase;
 
-/**
- * AuthTest class
- *
- * Tests the Auth class functionality
- */
 class AuthTest extends TestCase
 {
-    /**
-     * @var Auth
-     */
-    private Auth $auth;
+    private ?PDO $pdo = null;
+    private ?Auth $auth = null;
 
-    /**
-     * @var PDO
-     */
-    private PDO $pdo;
-
-    /**
-     * @var Database
-     */
-    private Database $database;
-
-    /**
-     * Set up test environment
-     */
     protected function setUp(): void
     {
-        // Create in-memory SQLite database for testing
         $this->pdo = new PDO('sqlite::memory:');
         $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-        // Create users table
-        $this->pdo->exec("
+        // users: the columns of src/php/migrations/0000_users.sql, in SQLite syntax
+        $this->pdo->exec(<<<SQL
             CREATE TABLE users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                username VARCHAR(50) NOT NULL UNIQUE,
                 email VARCHAR(255) NOT NULL UNIQUE,
                 password_hash VARCHAR(255) NOT NULL,
+                name VARCHAR(255) NOT NULL,
+                first_name VARCHAR(100) NULL,
+                last_name VARCHAR(100) NULL,
                 role VARCHAR(20) NOT NULL DEFAULT 'user',
-                status VARCHAR(20) NOT NULL DEFAULT 'active',
-                first_name VARCHAR(50),
-                last_name VARCHAR(50),
-                email_verified_at DATETIME,
-                created_at DATETIME NOT NULL,
-                updated_at DATETIME NOT NULL
+                roles TEXT NULL,
+                department VARCHAR(100) NULL,
+                active INTEGER NOT NULL DEFAULT 1,
+                email_verified INTEGER NOT NULL DEFAULT 0,
+                last_login DATETIME NULL,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
-        ");
+        SQL);
 
-        // Create sessions table
-        $this->pdo->exec("
-            CREATE TABLE sessions (
+        // audit_logs: the columns Core\Auth::logAction writes, from audit_schema.sql
+        $this->pdo->exec(<<<SQL
+            CREATE TABLE audit_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                session_id VARCHAR(255) NOT NULL UNIQUE,
-                user_id INTEGER,
-                ip_address VARCHAR(45),
-                user_agent TEXT,
-                expires_at DATETIME,
-                created_at DATETIME NOT NULL,
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                event_type VARCHAR(100) NOT NULL,
+                event_description VARCHAR(255) NOT NULL,
+                risk_level VARCHAR(20) NOT NULL DEFAULT 'low',
+                risk_score INTEGER NOT NULL DEFAULT 1,
+                user_id INTEGER NULL,
+                user_email VARCHAR(255) NULL,
+                user_role VARCHAR(100) NULL,
+                session_id VARCHAR(255) NULL,
+                ip_address VARCHAR(45) NOT NULL,
+                user_agent TEXT NULL,
+                request_method VARCHAR(10) NULL,
+                request_uri TEXT NULL,
+                data TEXT NULL,
+                metadata TEXT NULL,
+                timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )
-        ");
+        SQL);
 
-        // Mock Database class
-        $this->database = $this->getMockBuilder(Database::class)
-            ->onlyMethods(['getConnection'])
-            ->getMock();
+        // password_reset_tokens: from src/php/migrations/password_reset_schema.sql
+        $this->pdo->exec(<<<SQL
+            CREATE TABLE password_reset_tokens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                token_hash CHAR(64) NOT NULL UNIQUE,
+                expires_at DATETIME NOT NULL,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        SQL);
 
-        $this->database->method('getConnection')
-            ->willReturn($this->pdo);
-
-        // Create Auth instance
-        $this->auth = new Auth($this->database);
+        $this->auth = new Auth(new SqliteDatabase($this->pdo));
     }
 
-    /**
-     * Tear down test environment
-     */
     protected function tearDown(): void
     {
-        $this->pdo = null;
-        $this->database = null;
         $this->auth = null;
+        $this->pdo = null;
     }
 
-    /**
-     * Test user registration
-     */
-    public function testUserRegistration(): void
+    private function registerUser(string $email = 'test@example.com', string $password = 'password123', array $extra = []): array
     {
-        $userData = [
-            'username' => 'testuser',
-            'email' => 'test@example.com',
-            'password' => 'password123',
-            'first_name' => 'Test',
-            'last_name' => 'User'
-        ];
+        return $this->auth->register(array_merge([
+            'email' => $email,
+            'password' => $password,
+            'name' => 'Test User',
+        ], $extra));
+    }
 
-        $result = $this->auth->register($userData);
+    private function auditRows(string $eventType): array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM audit_logs WHERE event_type = ?');
+        $stmt->execute([$eventType]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function testRegisterCreatesUserWithDefaultRole(): void
+    {
+        $result = $this->registerUser();
 
         $this->assertTrue($result['success']);
-        $this->assertArrayHasKey('user_id', $result);
         $this->assertIsInt($result['user_id']);
 
-        // Verify user was created in database
-        $stmt = $this->pdo->prepare("SELECT * FROM users WHERE id = ?");
-        $stmt->execute([$result['user_id']]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        $this->assertEquals('testuser', $user['username']);
-        $this->assertEquals('test@example.com', $user['email']);
-        $this->assertEquals('Test', $user['first_name']);
-        $this->assertEquals('User', $user['last_name']);
-        $this->assertEquals('user', $user['role']);
-        $this->assertEquals('active', $user['status']);
+        $row = $this->pdo->query('SELECT roles, password_hash FROM users WHERE id = ' . (int) $result['user_id'])->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame(['user'], json_decode($row['roles'], true));
+        $this->assertNotSame('password123', $row['password_hash']);
+        $this->assertTrue(password_verify('password123', $row['password_hash']));
     }
 
-    /**
-     * Test user login with valid credentials
-     */
-    public function testUserLoginValidCredentials(): void
+    public function testRegisterRejectsMissingName(): void
     {
-        // First register a user
-        $userData = [
-            'username' => 'testuser',
-            'email' => 'test@example.com',
-            'password' => 'password123'
-        ];
-
-        $this->auth->register($userData);
-
-        // Now try to login
-        $result = $this->auth->login('testuser', 'password123');
-
-        $this->assertTrue($result['success']);
-        $this->assertArrayHasKey('user', $result);
-        $this->assertArrayHasKey('session_id', $result);
-        $this->assertEquals('testuser', $result['user']['username']);
-        $this->assertEquals('test@example.com', $result['user']['email']);
-    }
-
-    /**
-     * Test user login with invalid credentials
-     */
-    public function testUserLoginInvalidCredentials(): void
-    {
-        // First register a user
-        $userData = [
-            'username' => 'testuser',
-            'email' => 'test@example.com',
-            'password' => 'password123'
-        ];
-
-        $this->auth->register($userData);
-
-        // Try to login with wrong password
-        $result = $this->auth->login('testuser', 'wrongpassword');
+        $result = $this->auth->register(['email' => 'a@example.com', 'password' => 'password123']);
 
         $this->assertFalse($result['success']);
-        $this->assertEquals('Invalid credentials', $result['message']);
+        $this->assertStringContainsString('name', $result['error']);
     }
 
-    /**
-     * Test user login with non-existent user
-     */
-    public function testUserLoginNonExistentUser(): void
+    public function testRegisterRejectsShortPassword(): void
     {
-        $result = $this->auth->login('nonexistent', 'password123');
+        $result = $this->registerUser('short@example.com', 'short');
 
         $this->assertFalse($result['success']);
-        $this->assertEquals('Invalid credentials', $result['message']);
     }
 
-    /**
-     * Test password hashing and verification
-     */
-    public function testPasswordHashing(): void
+    public function testRegisterRejectsInvalidEmail(): void
     {
-        $password = 'testpassword123';
+        $result = $this->registerUser('not-an-email');
 
-        // Test password hashing
-        $hash = password_hash($password, PASSWORD_DEFAULT);
-        $this->assertNotEquals($password, $hash);
-
-        // Test password verification
-        $this->assertTrue(password_verify($password, $hash));
-        $this->assertFalse(password_verify('wrongpassword', $hash));
+        $this->assertFalse($result['success']);
+        $this->assertSame('Invalid email format', $result['error']);
     }
 
-    /**
-     * Test session creation
-     */
-    public function testSessionCreation(): void
+    public function testRegisterRejectsDuplicateEmail(): void
     {
-        // Register and login user
-        $userData = [
-            'username' => 'testuser',
-            'email' => 'test@example.com',
-            'password' => 'password123'
-        ];
+        $this->assertTrue($this->registerUser()['success']);
 
-        $this->auth->register($userData);
-        $loginResult = $this->auth->login('testuser', 'password123');
+        $second = $this->registerUser();
 
-        $this->assertTrue($loginResult['success']);
-        $this->assertArrayHasKey('session_id', $loginResult);
-
-        // Verify session was created in database
-        $stmt = $this->pdo->prepare("SELECT * FROM sessions WHERE session_id = ?");
-        $stmt->execute([$loginResult['session_id']]);
-        $session = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        $this->assertNotNull($session);
-        $this->assertEquals($loginResult['user']['id'], $session['user_id']);
+        $this->assertFalse($second['success']);
+        $this->assertSame('Email address already registered', $second['error']);
     }
 
-    /**
-     * Test user logout
-     */
-    public function testUserLogout(): void
+    public function testRegisterWritesAuditRow(): void
     {
-        // Register and login user
-        $userData = [
-            'username' => 'testuser',
-            'email' => 'test@example.com',
-            'password' => 'password123'
-        ];
+        $this->registerUser();
 
-        $this->auth->register($userData);
-        $loginResult = $this->auth->login('testuser', 'password123');
-
-        $sessionId = $loginResult['session_id'];
-
-        // Logout user
-        $result = $this->auth->logout($sessionId);
-
-        $this->assertTrue($result['success']);
-
-        // Verify session was removed
-        $stmt = $this->pdo->prepare("SELECT COUNT(*) as count FROM sessions WHERE session_id = ?");
-        $stmt->execute([$sessionId]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        $this->assertEquals(0, $row['count']);
+        $rows = $this->auditRows('user_registered');
+        $this->assertCount(1, $rows);
+        $this->assertSame('test@example.com', $rows[0]['user_email']);
+        $this->assertSame('low', $rows[0]['risk_level']);
     }
 
-    /**
-     * Test user authentication check
-     */
-    public function testUserAuthenticationCheck(): void
+    public function testLoginReturnsUserWithoutPasswordHash(): void
     {
-        // Register and login user
-        $userData = [
-            'username' => 'testuser',
-            'email' => 'test@example.com',
-            'password' => 'password123'
-        ];
+        $this->registerUser();
 
-        $this->auth->register($userData);
-        $loginResult = $this->auth->login('testuser', 'password123');
+        $user = $this->auth->login('test@example.com', 'password123');
 
-        $sessionId = $loginResult['session_id'];
-
-        // Check authentication
-        $result = $this->auth->check($sessionId);
-
-        $this->assertTrue($result['authenticated']);
-        $this->assertArrayHasKey('user', $result);
-        $this->assertEquals('testuser', $result['user']['username']);
+        $this->assertIsArray($user);
+        $this->assertSame('test@example.com', $user['email']);
+        $this->assertSame(['user'], $user['roles']);
+        $this->assertArrayNotHasKey('password_hash', $user);
     }
 
-    /**
-     * Test authentication check with invalid session
-     */
-    public function testAuthenticationCheckInvalidSession(): void
+    public function testLoginWithWrongPasswordReturnsNullAndAuditsAsMediumRisk(): void
     {
-        $result = $this->auth->check('invalid_session_id');
+        $this->registerUser();
 
-        $this->assertFalse($result['authenticated']);
-        $this->assertEquals('Invalid session', $result['message']);
+        $this->assertNull($this->auth->login('test@example.com', 'wrong-password'));
+
+        $rows = $this->auditRows('login_failed');
+        $this->assertCount(1, $rows);
+        $this->assertSame('medium', $rows[0]['risk_level']);
+        $this->assertSame(5, (int) $rows[0]['risk_score']);
     }
 
-    /**
-     * Test user role checking
-     */
-    public function testUserRoleChecking(): void
+    public function testLoginWithUnknownEmailReturnsNull(): void
     {
-        // Register admin user
-        $userData = [
-            'username' => 'admin',
-            'email' => 'admin@example.com',
-            'password' => 'admin123',
-            'role' => 'admin'
-        ];
-
-        $this->auth->register($userData);
-        $loginResult = $this->auth->login('admin', 'admin123');
-
-        $this->assertTrue($loginResult['success']);
-        $this->assertEquals('admin', $loginResult['user']['role']);
+        $this->assertNull($this->auth->login('nobody@example.com', 'password123'));
     }
 
-    /**
-     * Test duplicate user registration
-     */
-    public function testDuplicateUserRegistration(): void
+    public function testLoginRejectsInactiveUser(): void
     {
-        $userData = [
-            'username' => 'testuser',
-            'email' => 'test@example.com',
-            'password' => 'password123'
-        ];
+        $result = $this->registerUser();
+        $this->pdo->exec('UPDATE users SET active = 0 WHERE id = ' . (int) $result['user_id']);
 
-        // Register user first time
-        $result1 = $this->auth->register($userData);
-        $this->assertTrue($result1['success']);
+        $this->assertNull($this->auth->login('test@example.com', 'password123'));
+    }
 
-        // Try to register same user again
-        $result2 = $this->auth->register($userData);
-        $this->assertFalse($result2['success']);
-        $this->assertStringContains('already exists', $result2['message']);
+    public function testSuccessfulLoginIsAudited(): void
+    {
+        $this->registerUser();
+        $this->auth->login('test@example.com', 'password123');
+
+        $this->assertCount(1, $this->auditRows('login'));
+    }
+
+    public function testRoleChecksReadTheRolesList(): void
+    {
+        $result = $this->registerUser('admin@example.com', 'password123', ['roles' => ['admin', 'user']]);
+        $id = (int) $result['user_id'];
+
+        $this->assertTrue($this->auth->hasRole('admin', $id));
+        $this->assertFalse($this->auth->hasRole('auditor', $id));
+        $this->assertTrue($this->auth->hasAnyRole(['auditor', 'admin'], $id));
+        $this->assertFalse($this->auth->hasAnyRole(['auditor'], $id));
+        $this->assertTrue($this->auth->hasAllRoles(['admin', 'user'], $id));
+        $this->assertFalse($this->auth->hasAllRoles(['admin', 'auditor'], $id));
+    }
+
+    public function testUpdatePasswordRequiresCurrentPassword(): void
+    {
+        $id = (int) $this->registerUser()['user_id'];
+
+        $this->assertFalse($this->auth->updatePassword($id, 'wrong-password', 'brand-new-password')['success']);
+        $this->assertTrue($this->auth->updatePassword($id, 'password123', 'brand-new-password')['success']);
+
+        $this->assertNull($this->auth->login('test@example.com', 'password123'));
+        $this->assertIsArray($this->auth->login('test@example.com', 'brand-new-password'));
+    }
+
+    public function testPasswordResetWithValidTokenChangesPasswordOnce(): void
+    {
+        $this->registerUser();
+        $token = $this->auth->generatePasswordResetToken('test@example.com')['token'];
+
+        $this->assertTrue($this->auth->resetPassword($token, 'a-new-password')['success']);
+        $this->assertIsArray($this->auth->login('test@example.com', 'a-new-password'));
+
+        // The token is single use
+        $this->assertFalse($this->auth->resetPassword($token, 'another-password')['success']);
+    }
+
+    public function testStoredResetTokenIsHashedNotPlaintext(): void
+    {
+        $this->registerUser();
+        $token = $this->auth->generatePasswordResetToken('test@example.com')['token'];
+
+        $stored = $this->pdo->query('SELECT token_hash FROM password_reset_tokens')->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertSame([hash('sha256', $token)], $stored);
+        $this->assertNotContains($token, $stored);
+    }
+
+    public function testExpiredResetTokenIsRejected(): void
+    {
+        $this->registerUser();
+        $token = $this->auth->generatePasswordResetToken('test@example.com')['token'];
+        $this->pdo->exec("UPDATE password_reset_tokens SET expires_at = '2000-01-01 00:00:00'");
+
+        $this->assertFalse($this->auth->resetPassword($token, 'a-new-password')['success']);
+    }
+
+    public function testPasswordResetRequestDoesNotRevealWhetherEmailExists(): void
+    {
+        $this->registerUser();
+
+        $known = $this->auth->generatePasswordResetToken('test@example.com');
+        $unknown = $this->auth->generatePasswordResetToken('nobody@example.com');
+
+        $this->assertArrayHasKey('success', $known);
+        $this->assertArrayHasKey('success', $unknown);
+        $this->assertSame(array_keys($known), array_keys($unknown));
     }
 }

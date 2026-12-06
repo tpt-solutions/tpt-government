@@ -85,13 +85,14 @@ These fail at parse or declaration time. Nothing in the running app loads them t
 - [ ] Cache: `CacheManager`, `AdvancedCacheManager`, `ModuleCacheManager`, `Cache/MultiLayerCache`
 
 ### Database and schema
-- [ ] **Reconcile the users model.** `Core\Auth` uses `name` and a JSON `roles` list. Migrations expect `first_name`, `last_name` and a singular `role`. `tests/schema/test_schema.sql` uses `username`, `role`, `status`. `0000_users.sql` currently carries all of them; pick one.
+- [~] **Reconcile the users model.** Decision applied: keep the migrated `users` schema. The JSON `roles` column is authoritative for access checks (`Core\Auth`, `hasRole`/`hasAnyRole`/`hasAllRoles`, `AdminMiddleware`). The singular `role` column stays and is written with the same value by `bin/tpt`; `MultiFactorAuth` still reads it. Still to do: `tests/schema/test_schema.sql` uses `username`/`status` and is not yet updated to this schema.
+- [x] **Audit log and password reset repaired.** `Auth::logAction` wrote `action` and `timestamp` columns that the audit migration does not have, so audit rows failed silently; it now writes the migrated columns. Password reset used `users.reset_token` columns that no migration creates, and stored tokens in plain text. Added `src/php/migrations/password_reset_schema.sql`; tokens are stored as SHA-256 hashes, are single use and expire. Reset requests return the same shape for known and unknown emails. `login()` no longer returns `password_hash`. *Verified by `AuthTest` (17 tests, SQLite). Not yet run against MySQL 8.0 with all migrations applied.*
 - [ ] **`DatabaseOptimized` is still broken.** Its `query()` returns a wrapper, not a `PDOStatement`. Fix or delete; the app now uses plain `Database`.
 - [x] **Replace `unserialize()` with JSON** in the cache layer. `CacheManager` is JSON-only. `MultiLayerCache`, `ModuleCacheManager`, `AdvancedCacheManager`, `CacheWarmingStrategies`, `SharedServiceComponents` and the i18n export use JSON. The i18n importer accepts json and yaml only. No `unserialize()` remains in `src/php`. Existing cache files written with `serialize()` now read as misses and are rebuilt. *Checked: `php -l` on every changed file; file-cache round trip and corrupt-entry smoke test.*
 - [ ] **PSR-4 mismatch.** `composer.json` maps `TPT\` to `src/php/`, but core classes are `Core\*` and many modules declare namespaces that do not match their folders. Composer skips them with warnings.
 
 ### Tests
-- [~] **PHPUnit starts, but the suite is red.** Fixed: the bootstrap used `TPT\Core\Autoloader` and did not pass a base path; the tests imported `TPT\Core\*` while the source uses `Core\*`, which loaded `Database.php` twice on Windows. The suite now runs: 90 tests, 63 errors, 14 failures. Errors: 36 in `BuildingConsentsTest` (module does not load), 23 in `TrafficParkingTest` (methods such as `getCollectionSchedule` do not exist), 8 in `AuthTest` and 7 in `DatabaseTest` (`Core\Database::getInstance` missing and related). Needs `pdo_sqlite`. It is not enabled in this machine's php.ini, so the run used `-d extension=…php_pdo_sqlite.dll`.
+- [~] **PHPUnit: core tests green, module and integration tests still red.** `tests/Unit/Core/AuthTest.php` (17) and `DatabaseTest.php` (17) pass. Both use `tests/Support/SqliteDatabase.php`, a real `Core\Database` on an in-memory SQLite PDO, so the real query code runs. `Database::getStats()` no longer fails on drivers without `ATTR_SERVER_INFO`. Removed the `Functional` suite from `phpunit.xml`: its directory does not exist, and PHPUnit stopped before running anything. Current run (needs `pdo_sqlite`, loaded with `-d extension=…php_pdo_sqlite.dll` here): Unit 106 tests, 42 errors, 14 failures. Integration 35 tests, 35 errors. Remaining: 36 errors in `BuildingConsentsTest` (`BuildingConsentsModule` is now in `experimental/`), 20 in `TrafficParkingTest` (methods such as `getCollectionSchedule` do not exist), 23 in the integration tests that mock `Core\Database::getConnection`, which no longer exists, and 12 in `ServiceModulesIntegrationTest`. These need the module repairs under Q-a, or deletion of the tests for code that is not live.
 - [x] **Jest: 39 failing tests** in `tests/Unit/Utils/`. Now 39/39 pass. `utils.js` gets a guarded CommonJS export for tests. Fixed real bugs: emails with consecutive dots were accepted, phone numbers with dots were rejected, 3-digit "phones" were accepted, and a 4-of-5 password scored "strong" instead of "medium". One test assertion was wrong and was corrected.
 - [x] **ESLint: 89 errors** in `public/js/`. Now 0 errors and 8 warnings. Shared browser globals are declared in `package.json`, two no-op self-assignments were removed, and `module` is declared where it is used.
 - [ ] Add a smoke test per live module.
@@ -152,9 +153,9 @@ Defaults applied where the recommendation was clear. Items marked "not applied" 
 
 - [x] Q-c Front end: keep vanilla JavaScript (README corrected to match).
 - [x] Q-e Repository visibility: zip untracked, secrets template sanitised. Confirm before making the repo public.
-- [ ] Q-a Live modules: not applied. Suggested first set: Building Consents, Traffic and Parking, Business Licences, Health Services. Note that Building Consents and Traffic and Parking are among the files that do not load.
-- [ ] Q-b Target jurisdiction and compliance pack: not applied.
-- [ ] Q-d Blockchain code: not applied. Recommendation is to move `src/php/core/Blockchain/` and related managers to an experimental folder.
+- [~] Q-a Live modules: recommendation accepted (Building Consents, Traffic and Parking, Business Licences, Health Services), but none is marked live yet. Still needed: Building Consents and Traffic and Parking do not load (see P2 lists), and their tests fail. Business Licences and Health Services have duplicate method declarations. Each one needs repair and a passing smoke test before it is routed.
+- [ ] Q-b Target jurisdiction and compliance pack: no recommendation given yet; needs the owner's decision.
+- [x] Q-d Blockchain code: moved to `src/php/experimental/` (`git mv`, history kept): `core/Blockchain/DIDManager`, `SmartContractManager`, `WalletManager`, and `core/BlockchainManager`. `TokenManager` was already there from the parse-error quarantine.
 
 ---
 
@@ -182,7 +183,8 @@ Defaults applied where the recommendation was clear. Items marked "not applied" 
 | PHP syntax, all files | `php -l` per file | **Fail: 30 files** (see P2) |
 | ESLint | `npm run lint` | Pass: 0 errors, 8 warnings (2026-12-07) |
 | Jest | `npx jest` | Pass: 39/39 (2026-12-07) |
-| PHPUnit | `vendor/bin/phpunit --testsuite Unit` | **Fail: 63 errors, 14 failures of 90** (runs; needs `pdo_sqlite`) |
+| PHPUnit, core | `vendor/bin/phpunit tests/Unit/Core/AuthTest.php tests/Unit/Core/DatabaseTest.php` (2026-12-07) | **Pass: 34 tests** (SQLite via `pdo_sqlite`) |
+| PHPUnit, full (2026-12-07) | `vendor/bin/phpunit --testsuite Unit` and `--testsuite Integration` | **Fail: Unit 42 errors, 14 failures of 106; Integration 35 errors of 35.** Causes listed in P2 Tests |
 | GitHub Actions | Not run | Not verified |
 | gitleaks | Run locally via Docker, 2026-12-07 (see the gitleaks row above) | Ran; one historical finding, accepted by owner |
 | Trivy | Not run locally | Not verified |

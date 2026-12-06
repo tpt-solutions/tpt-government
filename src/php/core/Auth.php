@@ -132,8 +132,9 @@ class Auth
                 'updated_at' => date('Y-m-d H:i:s')
             ], ['id' => $user['id']]);
 
-            // Parse roles
+            // Parse roles, and never hand the hash back to callers
             $user['roles'] = json_decode($user['roles'] ?? '[]', true);
+            unset($user['password_hash']);
 
             // Log successful login
             $this->logAction($user['id'], 'login', ['email' => $email]);
@@ -346,28 +347,32 @@ class Auth
                 [$email]
             );
 
+            // The same shape and message for known and unknown addresses, so the result
+            // does not reveal whether an account exists.
+            $neutral = 'If the email exists, a reset link has been sent';
+
             if (!$user) {
-                // Don't reveal if email exists for security
-                return ['success' => true, 'message' => 'If the email exists, a reset link has been sent'];
+                return ['success' => true, 'token' => null, 'message' => $neutral];
             }
 
-            // Generate reset token
+            // Generate reset token. Only its SHA-256 hash is stored.
             $token = bin2hex(random_bytes(32));
             $expires = date('Y-m-d H:i:s', strtotime('+1 hour'));
 
-            // Store reset token
-            $this->database->update('users', [
-                'reset_token' => $token,
-                'reset_token_expires' => $expires,
-                'updated_at' => date('Y-m-d H:i:s')
-            ], ['id' => $user['id']]);
+            // One outstanding token per user: a new request replaces the old one
+            $this->database->delete('password_reset_tokens', ['user_id' => $user['id']]);
+            $this->database->insert('password_reset_tokens', [
+                'user_id' => $user['id'],
+                'token_hash' => hash('sha256', $token),
+                'expires_at' => $expires,
+            ]);
 
             $this->logAction($user['id'], 'password_reset_requested', ['email' => $email]);
 
             return [
                 'success' => true,
                 'token' => $token,
-                'message' => 'Password reset token generated'
+                'message' => $neutral
             ];
 
         } catch (\Exception $e) {
@@ -386,14 +391,15 @@ class Auth
     public function resetPassword(string $token, string $newPassword): array
     {
         try {
-            $user = $this->database->selectOne(
-                'SELECT id FROM users WHERE reset_token = ? AND reset_token_expires > ?',
-                [$token, date('Y-m-d H:i:s')]
+            $reset = $this->database->selectOne(
+                'SELECT user_id FROM password_reset_tokens WHERE token_hash = ? AND expires_at > ?',
+                [hash('sha256', $token), date('Y-m-d H:i:s')]
             );
 
-            if (!$user) {
+            if (!$reset) {
                 return ['success' => false, 'error' => 'Invalid or expired reset token'];
             }
+            $user = ['id' => (int) $reset['user_id']];
 
             // Validate new password
             if (strlen($newPassword) < 8) {
@@ -403,13 +409,12 @@ class Auth
             // Hash new password
             $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
 
-            // Update password and clear reset token
+            // Update password and invalidate every outstanding reset token for the user
             $this->database->update('users', [
                 'password_hash' => $passwordHash,
-                'reset_token' => null,
-                'reset_token_expires' => null,
                 'updated_at' => date('Y-m-d H:i:s')
             ], ['id' => $user['id']]);
+            $this->database->delete('password_reset_tokens', ['user_id' => $user['id']]);
 
             $this->logAction($user['id'], 'password_reset');
             return ['success' => true, 'message' => 'Password reset successfully'];
@@ -466,14 +471,22 @@ class Auth
      */
     private function logAction(?int $userId, string $action, array $data = []): void
     {
+        // Column names follow src/php/migrations/audit_schema.sql. The earlier
+        // action/timestamp names do not exist in that table, so every auth event
+        // failed to write its audit row.
+        $failed = $action === 'login_failed';
+
         try {
             $this->database->insert('audit_logs', [
+                'event_type' => $action,
+                'event_description' => 'Authentication: ' . $action,
+                'risk_level' => $failed ? 'medium' : 'low',
+                'risk_score' => $failed ? 5 : 1,
                 'user_id' => $userId,
-                'action' => $action,
-                'data' => json_encode($data),
-                'ip_address' => $_SERVER['REMOTE_ADDR'] ?? null,
+                'user_email' => $data['email'] ?? null,
+                'ip_address' => $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0',
                 'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? null,
-                'timestamp' => date('Y-m-d H:i:s')
+                'data' => json_encode($data),
             ]);
         } catch (\Exception $e) {
             // Log to file as fallback

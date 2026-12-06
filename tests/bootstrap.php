@@ -12,6 +12,20 @@
 define('APP_ROOT', dirname(__DIR__));
 define('TESTS_ROOT', __DIR__);
 
+// The same path constants public/index.php defines. Writable ones go to a temp
+// directory so that tests never write into the project.
+$testRuntime = sys_get_temp_dir() . '/tpt-tests-' . getmypid();
+foreach (['sessions', 'cache', 'logs'] as $dir) {
+    @mkdir($testRuntime . '/' . $dir, 0777, true);
+}
+define('ROOT_PATH', APP_ROOT);
+define('SRC_PATH', APP_ROOT . '/src');
+define('CONFIG_PATH', APP_ROOT . '/config');
+define('PUBLIC_PATH', APP_ROOT . '/public');
+define('LOGS_PATH', $testRuntime . '/logs');
+define('CACHE_PATH', $testRuntime . '/cache');
+define('SESSIONS_PATH', $testRuntime . '/sessions');
+
 // Set error reporting
 error_reporting(E_ALL);
 ini_set('display_errors', '1');

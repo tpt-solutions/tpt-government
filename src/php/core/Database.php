@@ -13,7 +13,7 @@ class Database
     /**
      * PDO instance
      */
-    private ?\PDO $pdo = null;
+    protected ?\PDO $pdo = null;
 
     /**
      * Database configuration
@@ -23,7 +23,7 @@ class Database
     /**
      * Connection status
      */
-    private bool $connected = false;
+    protected bool $connected = false;
 
     /**
      * Last query executed
@@ -370,8 +370,24 @@ class Database
             'connected' => $this->connected,
             'last_query' => $this->lastQuery,
             'query_time' => $this->queryTime,
-            'server_info' => $this->pdo ? $this->pdo->getAttribute(\PDO::ATTR_SERVER_INFO) : null
+            'server_info' => $this->serverInfo()
         ];
+    }
+
+    /**
+     * Server version string, or null when the driver does not report one (e.g. SQLite)
+     */
+    private function serverInfo(): ?string
+    {
+        if ($this->pdo === null) {
+            return null;
+        }
+
+        try {
+            return (string) $this->pdo->getAttribute(\PDO::ATTR_SERVER_INFO);
+        } catch (\PDOException) {
+            return null;
+        }
     }
 
     /**

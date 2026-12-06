@@ -1,6 +1,8 @@
 <?php
 /**
- * Unit tests for Database class
+ * Unit tests for Core\Database, run against the real query code on SQLite.
+ *
+ * Only the PDO connection is replaced (see TPT\Tests\Support\SqliteDatabase).
  *
  * @package TPT
  * @subpackage Tests
@@ -8,183 +10,187 @@
 
 namespace TPT\Tests\Unit\Core;
 
-use PHPUnit\Framework\TestCase;
 use Core\Database;
 use PDO;
+use PHPUnit\Framework\TestCase;
+use TPT\Tests\Support\SqliteDatabase;
 
-/**
- * DatabaseTest class
- *
- * Tests the Database class functionality
- */
 class DatabaseTest extends TestCase
 {
-    /**
-     * @var Database
-     */
-    private Database $database;
+    private ?PDO $pdo = null;
+    private ?Database $database = null;
 
-    /**
-     * @var PDO
-     */
-    private PDO $pdo;
-
-    /**
-     * Set up test environment
-     */
     protected function setUp(): void
     {
-        // Create in-memory SQLite database for testing
         $this->pdo = new PDO('sqlite::memory:');
         $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-        // Create test table
-        $this->pdo->exec("
+        $this->pdo->exec(<<<SQL
             CREATE TABLE test_users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name VARCHAR(100) NOT NULL,
                 email VARCHAR(255) NOT NULL UNIQUE,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )
-        ");
+        SQL);
 
-        // Mock the Database class to use our test PDO
-        $this->database = $this->getMockBuilder(Database::class)
-            ->onlyMethods(['getConnection'])
-            ->getMock();
-
-        $this->database->method('getConnection')
-            ->willReturn($this->pdo);
+        $this->database = new SqliteDatabase($this->pdo);
     }
 
-    /**
-     * Tear down test environment
-     */
     protected function tearDown(): void
     {
-        $this->pdo = null;
         $this->database = null;
+        $this->pdo = null;
     }
 
-    /**
-     * Test database connection
-     */
-    public function testDatabaseConnection(): void
+    private function countUsers(): int
     {
-        $connection = $this->database->getConnection();
-        $this->assertInstanceOf(PDO::class, $connection);
-        $this->assertEquals(PDO::ERRMODE_EXCEPTION, $connection->getAttribute(PDO::ATTR_ERRMODE));
+        return (int) $this->database->selectOne('SELECT COUNT(*) AS count FROM test_users')['count'];
     }
 
-    /**
-     * Test database query execution
-     */
-    public function testQueryExecution(): void
+    public function testGetPdoReturnsExceptionModePdo(): void
     {
-        // Insert test data
-        $stmt = $this->pdo->prepare("INSERT INTO test_users (name, email) VALUES (?, ?)");
-        $result = $stmt->execute(['John Doe', 'john@example.com']);
+        $pdo = $this->database->getPdo();
 
-        $this->assertTrue($result);
-
-        // Verify data was inserted
-        $stmt = $this->pdo->query("SELECT COUNT(*) as count FROM test_users");
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        $this->assertEquals(1, $row['count']);
+        $this->assertInstanceOf(PDO::class, $pdo);
+        $this->assertSame(PDO::ERRMODE_EXCEPTION, $pdo->getAttribute(PDO::ATTR_ERRMODE));
     }
 
-    /**
-     * Test prepared statement execution
-     */
-    public function testPreparedStatement(): void
+    public function testInsertReturnsNewId(): void
     {
-        $stmt = $this->pdo->prepare("INSERT INTO test_users (name, email) VALUES (?, ?)");
-        $stmt->execute(['Jane Smith', 'jane@example.com']);
+        $id = $this->database->insert('test_users', ['name' => 'John Doe', 'email' => 'john@example.com']);
 
-        $stmt = $this->pdo->prepare("SELECT * FROM test_users WHERE email = ?");
-        $stmt->execute(['jane@example.com']);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        $this->assertEquals('Jane Smith', $user['name']);
-        $this->assertEquals('jane@example.com', $user['email']);
+        $this->assertGreaterThan(0, $id);
+        $this->assertSame(1, $this->countUsers());
     }
 
-    /**
-     * Test transaction handling
-     */
-    public function testTransactionHandling(): void
+    public function testSelectWithParametersReturnsAssociativeRows(): void
     {
-        $this->pdo->beginTransaction();
+        $this->database->insert('test_users', ['name' => 'Jane Smith', 'email' => 'jane@example.com']);
 
-        try {
-            // Insert multiple records
-            $stmt = $this->pdo->prepare("INSERT INTO test_users (name, email) VALUES (?, ?)");
-            $stmt->execute(['User 1', 'user1@example.com']);
-            $stmt->execute(['User 2', 'user2@example.com']);
+        $rows = $this->database->select('SELECT name, email FROM test_users WHERE email = ?', ['jane@example.com']);
 
-            $this->pdo->commit();
-
-            // Verify both records were inserted
-            $stmt = $this->pdo->query("SELECT COUNT(*) as count FROM test_users");
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            $this->assertEquals(2, $row['count']);
-        } catch (\Exception $e) {
-            $this->pdo->rollBack();
-            throw $e;
-        }
+        $this->assertSame([['name' => 'Jane Smith', 'email' => 'jane@example.com']], $rows);
     }
 
-    /**
-     * Test error handling
-     */
-    public function testErrorHandling(): void
+    public function testSelectOneReturnsNullWhenNoRows(): void
     {
-        $this->expectException(\PDOException::class);
-
-        // Try to insert duplicate email (should fail due to UNIQUE constraint)
-        $stmt = $this->pdo->prepare("INSERT INTO test_users (name, email) VALUES (?, ?)");
-        $stmt->execute(['John Doe', 'john@example.com']);
-        $stmt->execute(['Jane Doe', 'john@example.com']); // Duplicate email
+        $this->assertNull($this->database->selectOne('SELECT * FROM test_users WHERE id = ?', [999]));
     }
 
-    /**
-     * Test data retrieval
-     */
-    public function testDataRetrieval(): void
+    public function testUpdateReturnsAffectedRowCount(): void
     {
-        // Insert test data
-        $users = [
-            ['Alice Johnson', 'alice@example.com'],
-            ['Bob Wilson', 'bob@example.com'],
-            ['Charlie Brown', 'charlie@example.com']
-        ];
+        $id = $this->database->insert('test_users', ['name' => 'Old Name', 'email' => 'old@example.com']);
 
-        $stmt = $this->pdo->prepare("INSERT INTO test_users (name, email) VALUES (?, ?)");
-        foreach ($users as $user) {
-            $stmt->execute($user);
-        }
+        $affected = $this->database->update('test_users', ['name' => 'New Name'], ['id' => $id]);
 
-        // Test SELECT query
-        $stmt = $this->pdo->query("SELECT * FROM test_users ORDER BY name");
-        $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        $this->assertCount(3, $results);
-        $this->assertEquals('Alice Johnson', $results[0]['name']);
-        $this->assertEquals('Bob Wilson', $results[1]['name']);
-        $this->assertEquals('Charlie Brown', $results[2]['name']);
+        $this->assertSame(1, $affected);
+        $this->assertSame('New Name', $this->database->selectOne('SELECT name FROM test_users WHERE id = ?', [$id])['name']);
     }
 
-    /**
-     * Test database constraints
-     */
-    public function testDatabaseConstraints(): void
+    public function testDeleteReturnsAffectedRowCount(): void
     {
-        // Test NOT NULL constraint
-        $this->expectException(\PDOException::class);
+        $this->database->insert('test_users', ['name' => 'A', 'email' => 'a@example.com']);
+        $this->database->insert('test_users', ['name' => 'B', 'email' => 'b@example.com']);
 
-        $stmt = $this->pdo->prepare("INSERT INTO test_users (email) VALUES (?)");
-        $stmt->execute(['test@example.com']); // Missing name (NOT NULL)
+        $this->assertSame(1, $this->database->delete('test_users', ['email' => 'a@example.com']));
+        $this->assertSame(1, $this->countUsers());
+    }
+
+    public function testTransactionCommitPersistsRows(): void
+    {
+        $this->database->beginTransaction();
+        $this->assertTrue($this->database->inTransaction());
+
+        $this->database->insert('test_users', ['name' => 'User 1', 'email' => 'user1@example.com']);
+        $this->database->insert('test_users', ['name' => 'User 2', 'email' => 'user2@example.com']);
+        $this->database->commit();
+
+        $this->assertFalse($this->database->inTransaction());
+        $this->assertSame(2, $this->countUsers());
+    }
+
+    public function testTransactionRollbackDiscardsRows(): void
+    {
+        $this->database->beginTransaction();
+        $this->database->insert('test_users', ['name' => 'User 1', 'email' => 'user1@example.com']);
+        $this->database->rollback();
+
+        $this->assertFalse($this->database->inTransaction());
+        $this->assertSame(0, $this->countUsers());
+    }
+
+    public function testDuplicateUniqueValueThrows(): void
+    {
+        $this->database->insert('test_users', ['name' => 'John Doe', 'email' => 'john@example.com']);
+
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('Database query failed');
+
+        $this->database->insert('test_users', ['name' => 'Jane Doe', 'email' => 'john@example.com']);
+    }
+
+    public function testNotNullViolationThrows(): void
+    {
+        $this->expectException(\Exception::class);
+
+        $this->database->insert('test_users', ['email' => 'test@example.com']); // name is NOT NULL
+    }
+
+    public function testSelectReturnsRowsInRequestedOrder(): void
+    {
+        $this->database->insert('test_users', ['name' => 'Charlie Brown', 'email' => 'charlie@example.com']);
+        $this->database->insert('test_users', ['name' => 'Alice Johnson', 'email' => 'alice@example.com']);
+        $this->database->insert('test_users', ['name' => 'Bob Wilson', 'email' => 'bob@example.com']);
+
+        $names = array_column($this->database->select('SELECT name FROM test_users ORDER BY name'), 'name');
+
+        $this->assertSame(['Alice Johnson', 'Bob Wilson', 'Charlie Brown'], $names);
+    }
+
+    public function testSelectRowsHaveNoNumericKeys(): void
+    {
+        $this->database->insert('test_users', ['name' => 'A', 'email' => 'a@example.com']);
+
+        $row = $this->database->select('SELECT name FROM test_users')[0];
+
+        $this->assertSame(['name'], array_keys($row));
+    }
+
+    public function testQuoteIdentifierEscapesDoubleQuotes(): void
+    {
+        $this->assertSame('"users"', $this->database->quoteIdentifier('users'));
+        $this->assertSame('"a""b"', $this->database->quoteIdentifier('a"b'));
+    }
+
+    public function testGetStatsReportsLastQuery(): void
+    {
+        $this->database->select('SELECT COUNT(*) AS count FROM test_users');
+
+        $stats = $this->database->getStats();
+
+        $this->assertTrue($stats['connected']);
+        $this->assertSame('SELECT COUNT(*) AS count FROM test_users', $stats['last_query']);
+    }
+
+    public function testBuildDsnDefaultsToMysqlWithUtf8mb4(): void
+    {
+        $dsn = Database::buildDsn(['host' => 'db', 'port' => 3306, 'database' => 'tpt']);
+
+        $this->assertSame('mysql:host=db;port=3306;dbname=tpt;charset=utf8mb4', $dsn);
+    }
+
+    public function testBuildDsnSupportsPgsql(): void
+    {
+        $dsn = Database::buildDsn(['driver' => 'pgsql', 'host' => 'pg', 'database' => 'tpt']);
+
+        $this->assertSame('pgsql:host=pg;port=5432;dbname=tpt', $dsn);
+    }
+
+    public function testBuildDsnRejectsUnknownDriver(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Database::buildDsn(['driver' => 'oracle']);
     }
 }
