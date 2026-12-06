@@ -212,6 +212,15 @@ deploy_application() {
     # Apply Kubernetes manifests in order
     kubectl apply -f k8s/pvc.yaml
     kubectl apply -f k8s/configmap.yaml
+    # k8s/secrets.yaml is not in git. Create it from k8s/secrets.example.yaml.
+    if [ ! -f k8s/secrets.yaml ]; then
+        log_error "k8s/secrets.yaml not found. Copy k8s/secrets.example.yaml, fill in real values, and re-run."
+        exit 1
+    fi
+    if grep -q "<BASE64_ENCODED_" k8s/secrets.yaml; then
+        log_error "k8s/secrets.yaml still contains placeholder values. Fill them in before deploying."
+        exit 1
+    fi
     kubectl apply -f k8s/secrets.yaml
     kubectl apply -f k8s/service.yaml
     kubectl apply -f k8s/deployment.yaml

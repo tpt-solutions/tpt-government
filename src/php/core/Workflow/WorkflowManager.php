@@ -472,7 +472,7 @@ class WorkflowManager
     /**
      * Get workflow statistics
      */
-    public function getWorkflowStatistics(string $workflowType = null): array
+    public function getWorkflowStatistics(?string $workflowType = null): array
     {
         try {
             $sql = "SELECT

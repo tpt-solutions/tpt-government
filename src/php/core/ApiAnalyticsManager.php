@@ -132,7 +132,7 @@ class ApiAnalyticsManager
     /**
      * Record API request analytics
      */
-    public function recordRequest(Request $request, Response $response = null, $startTime = null)
+    public function recordRequest(Request $request, ?Response $response = null, $startTime = null)
     {
         $endTime = microtime(true);
         $startTime = $startTime ?? $endTime;

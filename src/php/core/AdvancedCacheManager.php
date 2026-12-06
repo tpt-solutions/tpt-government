@@ -141,7 +141,7 @@ class AdvancedCacheManager
     /**
      * Set value with advanced features
      */
-    public function set(string $key, $value, int $ttl = null, array $options = []): bool
+    public function set(string $key, $value, ?int $ttl = null, array $options = []): bool
     {
         $ttl = $ttl ?? $this->config['default_ttl'] ?? 300;
 
@@ -643,17 +643,25 @@ class AdvancedCacheManager
      */
     private function compressValue($value): string
     {
-        $serialized = serialize($value);
-        return gzcompress($serialized, 6);
+        // JSON, not serialize(): unserialize() on cache data is an object-injection risk.
+        return gzcompress(json_encode($value, JSON_THROW_ON_ERROR), 6);
     }
 
     /**
-     * Decompress value
+     * Decompress value. Corrupt data returns null (a cache miss).
      */
     private function decompressValue(string $compressed): mixed
     {
         $decompressed = gzuncompress($compressed);
-        return unserialize($decompressed, ['allowed_classes' => false]);
+        if ($decompressed === false) {
+            return null;
+        }
+
+        try {
+            return json_decode($decompressed, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            return null;
+        }
     }
 
     /**

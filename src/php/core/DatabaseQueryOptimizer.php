@@ -376,7 +376,7 @@ class DatabaseQueryOptimizer
     /**
      * Clear query cache
      */
-    public function clearCache(string $pattern = null): int
+    public function clearCache(?string $pattern = null): int
     {
         if ($pattern === null) {
             $cleared = count($this->queryCache);

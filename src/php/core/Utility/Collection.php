@@ -89,7 +89,7 @@ class Collection implements ArrayAccess, Countable, IteratorAggregate, JsonSeria
     /**
      * Get first item
      */
-    public function first(callable $callback = null, $default = null)
+    public function first(?callable $callback = null, $default = null)
     {
         if ($callback === null) {
             return empty($this->items) ? $default : reset($this->items);
@@ -107,7 +107,7 @@ class Collection implements ArrayAccess, Countable, IteratorAggregate, JsonSeria
     /**
      * Get last item
      */
-    public function last(callable $callback = null, $default = null)
+    public function last(?callable $callback = null, $default = null)
     {
         if ($callback === null) {
             return empty($this->items) ? $default : end($this->items);
@@ -119,7 +119,7 @@ class Collection implements ArrayAccess, Countable, IteratorAggregate, JsonSeria
     /**
      * Filter collection
      */
-    public function filter(callable $callback = null): self
+    public function filter(?callable $callback = null): self
     {
         if ($callback === null) {
             return new static(array_filter($this->items));
@@ -156,7 +156,7 @@ class Collection implements ArrayAccess, Countable, IteratorAggregate, JsonSeria
     /**
      * Sort collection
      */
-    public function sort(callable $callback = null): self
+    public function sort(?callable $callback = null): self
     {
         if ($callback === null) {
             sort($this->items);
@@ -227,7 +227,7 @@ class Collection implements ArrayAccess, Countable, IteratorAggregate, JsonSeria
     /**
      * Get unique items
      */
-    public function unique(string $key = null): self
+    public function unique(?string $key = null): self
     {
         if ($key === null) {
             return new static(array_unique($this->items));
@@ -315,7 +315,7 @@ class Collection implements ArrayAccess, Countable, IteratorAggregate, JsonSeria
     /**
      * Pluck values from collection
      */
-    public function pluck(string $key, string $indexKey = null): self
+    public function pluck(string $key, ?string $indexKey = null): self
     {
         $results = [];
 
@@ -336,7 +336,7 @@ class Collection implements ArrayAccess, Countable, IteratorAggregate, JsonSeria
     /**
      * Sum values
      */
-    public function sum(string $key = null)
+    public function sum(?string $key = null)
     {
         if ($key === null) {
             return array_sum($this->items);
@@ -348,7 +348,7 @@ class Collection implements ArrayAccess, Countable, IteratorAggregate, JsonSeria
     /**
      * Get average
      */
-    public function avg(string $key = null)
+    public function avg(?string $key = null)
     {
         $count = $this->count();
         if ($count === 0) {
@@ -361,7 +361,7 @@ class Collection implements ArrayAccess, Countable, IteratorAggregate, JsonSeria
     /**
      * Get minimum value
      */
-    public function min(string $key = null)
+    public function min(?string $key = null)
     {
         if ($key === null) {
             return empty($this->items) ? null : min($this->items);
@@ -373,7 +373,7 @@ class Collection implements ArrayAccess, Countable, IteratorAggregate, JsonSeria
     /**
      * Get maximum value
      */
-    public function max(string $key = null)
+    public function max(?string $key = null)
     {
         if ($key === null) {
             return empty($this->items) ? null : max($this->items);

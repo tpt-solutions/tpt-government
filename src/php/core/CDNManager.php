@@ -165,7 +165,7 @@ class CDNManager
     /**
      * Purge CDN cache for specific assets or patterns
      */
-    public function purgeCache(array $assets = [], string $pattern = null): array
+    public function purgeCache(array $assets = [], ?string $pattern = null): array
     {
         $results = [
             'primary_cdn' => null,

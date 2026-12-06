@@ -149,16 +149,43 @@ class Application
      */
     private function handleCors(): void
     {
-        if (strpos($this->request->getPath(), '/api/') === 0) {
-            header('Access-Control-Allow-Origin: *');
-            header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-            header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
-            header('Access-Control-Max-Age: 86400');
-
-            if ($this->request->getMethod() === 'OPTIONS') {
-                exit(0);
-            }
+        if (strpos($this->request->getPath(), '/api/') !== 0) {
+            return;
         }
+
+        // Only origins listed in CORS_ALLOWED_ORIGINS (comma-separated) get CORS headers.
+        // With the variable unset, no cross-origin access is granted (same-origin only).
+        $origin = (string) $this->request->header('Origin', '');
+        $allowed = $this->allowedCorsOrigins();
+
+        header('Vary: Origin', false);
+
+        if ($origin !== '' && in_array($origin, $allowed, true)) {
+            header('Access-Control-Allow-Origin: ' . $origin);
+            header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
+            header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-CSRF-Token');
+            header('Access-Control-Max-Age: 86400');
+        }
+
+        if ($this->request->getMethod() === 'OPTIONS') {
+            http_response_code(204);
+            exit(0);
+        }
+    }
+
+    /**
+     * Origins permitted to make cross-origin API requests.
+     *
+     * @return string[]
+     */
+    private function allowedCorsOrigins(): array
+    {
+        $raw = getenv('CORS_ALLOWED_ORIGINS') ?: '';
+
+        $origins = array_filter(array_map('trim', explode(',', $raw)), static fn (string $o): bool => $o !== '');
+
+        // A wildcard is never honoured; it would reopen the hole this check closes.
+        return array_values(array_filter($origins, static fn (string $o): bool => $o !== '*'));
     }
 
     /**

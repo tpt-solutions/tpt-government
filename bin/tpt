@@ -1,0 +1,196 @@
+#!/usr/bin/env php
+<?php
+/**
+ * TPT Government Platform - command line tool
+ *
+ * Usage:
+ *   php bin/tpt help
+ *   php bin/tpt user:create --email=ops@agency.example --name="Ops Admin" [--role=admin|user]
+ *
+ * user:create reads the password from the TPT_PASSWORD environment variable, or
+ * from standard input when --password-stdin is given. It is never accepted as a
+ * command-line argument, because arguments are visible in the process list and
+ * shell history.
+ *
+ * Database settings come from the same environment variables as the web app
+ * (see .env.example): DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD.
+ *
+ * Exit codes: 0 success, 1 failure, 2 usage error.
+ */
+
+require_once dirname(__DIR__) . '/src/php/bootstrap/env.php';
+tpt_load_env(dirname(__DIR__) . '/.env');
+
+const TPT_MIN_PASSWORD_LENGTH = 12;
+const TPT_ALLOWED_ROLES = ['admin', 'user'];
+
+/**
+ * Print a line to stderr.
+ */
+function tpt_err(string $message): void
+{
+    fwrite(STDERR, $message . PHP_EOL);
+}
+
+/**
+ * Parse --key=value and --flag options after the command name.
+ *
+ * @param string[] $argv
+ * @return array<string, string|true>
+ */
+function tpt_parse_options(array $argv): array
+{
+    $options = [];
+    foreach ($argv as $arg) {
+        if (strncmp($arg, '--', 2) !== 0) {
+            continue;
+        }
+        $parts = explode('=', substr($arg, 2), 2);
+        $options[$parts[0]] = $parts[1] ?? true;
+    }
+    return $options;
+}
+
+/**
+ * Open a PDO connection from the environment.
+ */
+function tpt_connect(): PDO
+{
+    $host = getenv('DB_HOST') ?: '127.0.0.1';
+    $port = getenv('DB_PORT') ?: '3306';
+    $name = getenv('DB_NAME') ?: getenv('DB_DATABASE') ?: 'tpt_government';
+    $user = getenv('DB_USER') ?: getenv('DB_USERNAME') ?: 'root';
+    $pass = getenv('DB_PASSWORD') ?: '';
+
+    return new PDO(
+        "mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",
+        $user,
+        $pass,
+        [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]
+    );
+}
+
+/**
+ * Read the password for user:create.
+ *
+ * @return string|null Null when no password source was provided
+ */
+function tpt_read_password(array $options): ?string
+{
+    if (isset($options['password-stdin'])) {
+        $line = fgets(STDIN);
+        return $line === false ? null : rtrim($line, "\r\n");
+    }
+
+    $env = getenv('TPT_PASSWORD');
+    return $env === false ? null : $env;
+}
+
+/**
+ * user:create - insert an account with a bcrypt hash.
+ *
+ * @param string[] $argv Arguments after "user:create"
+ * @return int Exit code
+ */
+function tpt_cmd_user_create(array $argv): int
+{
+    $options = tpt_parse_options($argv);
+
+    $email = isset($options['email']) && is_string($options['email']) ? trim($options['email']) : '';
+    $name = isset($options['name']) && is_string($options['name']) ? trim($options['name']) : '';
+    $role = isset($options['role']) && is_string($options['role']) ? $options['role'] : 'admin';
+
+    if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+        tpt_err('A valid --email is required.');
+        return 2;
+    }
+    if ($name === '') {
+        tpt_err('--name is required.');
+        return 2;
+    }
+    if (!in_array($role, TPT_ALLOWED_ROLES, true)) {
+        tpt_err('--role must be one of: ' . implode(', ', TPT_ALLOWED_ROLES) . '.');
+        return 2;
+    }
+
+    $password = tpt_read_password($options);
+    if ($password === null) {
+        tpt_err('Set TPT_PASSWORD in the environment, or pass --password-stdin.');
+        return 2;
+    }
+    if (strlen($password) < TPT_MIN_PASSWORD_LENGTH) {
+        tpt_err('The password must be at least ' . TPT_MIN_PASSWORD_LENGTH . ' characters.');
+        return 2;
+    }
+
+    try {
+        $pdo = tpt_connect();
+    } catch (PDOException $e) {
+        tpt_err('Database connection failed: ' . $e->getMessage());
+        return 1;
+    }
+
+    $exists = $pdo->prepare('SELECT COUNT(*) FROM users WHERE email = ?');
+    $exists->execute([$email]);
+    if ((int) $exists->fetchColumn() > 0) {
+        tpt_err("An account for {$email} already exists. Nothing was changed.");
+        return 1;
+    }
+
+    // Both role columns are written: `role` for the migrations and MFA/audit code,
+    // `roles` (JSON) for Core\Auth, AuthController and AdminMiddleware.
+    $stmt = $pdo->prepare(
+        'INSERT INTO users (email, password_hash, name, role, roles, active, email_verified)
+         VALUES (?, ?, ?, ?, ?, 1, 1)'
+    );
+    $stmt->execute([
+        $email,
+        password_hash($password, PASSWORD_DEFAULT),
+        $name,
+        $role,
+        json_encode([$role]),
+    ]);
+
+    echo "Created {$role} account {$email} (id " . $pdo->lastInsertId() . ").\n";
+    return 0;
+}
+
+/**
+ * help - list commands.
+ */
+function tpt_cmd_help(): int
+{
+    echo <<<TXT
+TPT Government Platform CLI
+
+Commands:
+  user:create    Create an account
+                 --email=ADDRESS --name=NAME [--role=admin|user]
+                 Password: TPT_PASSWORD env var, or --password-stdin
+
+  help           Show this message
+
+TXT;
+    return 0;
+}
+
+// Entry point. Skipped when this file is included (e.g. by tests).
+if (PHP_SAPI === 'cli' && realpath($_SERVER['argv'][0] ?? '') === realpath(__FILE__)) {
+    $command = $argv[1] ?? 'help';
+    $rest = array_slice($argv, 2);
+
+    $exit = match ($command) {
+        'user:create' => tpt_cmd_user_create($rest),
+        'help', '--help', '-h' => tpt_cmd_help(),
+        default => (function () use ($command): int {
+            tpt_err("Unknown command: {$command}");
+            tpt_cmd_help();
+            return 2;
+        })(),
+    };
+
+    exit($exit);
+}

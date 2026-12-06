@@ -80,7 +80,7 @@ class AccessibilityAuditEngine
     /**
      * Audit HTML content for accessibility
      */
-    public function auditHTML(string $html, string $url = null): array
+    public function auditHTML(string $html, ?string $url = null): array
     {
         $auditId = uniqid('audit_');
         $issues = [];
@@ -471,7 +471,7 @@ class AccessibilityAuditEngine
     /**
      * Get audit results
      */
-    public function getAuditResults(string $auditId = null): array
+    public function getAuditResults(?string $auditId = null): array
     {
         if ($auditId) {
             return $this->auditResults[$auditId] ?? [];

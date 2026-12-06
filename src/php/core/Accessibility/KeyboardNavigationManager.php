@@ -329,7 +329,7 @@ class KeyboardNavigationManager
     /**
      * Get registered shortcuts
      */
-    public function getShortcuts(string $context = null): array
+    public function getShortcuts(?string $context = null): array
     {
         if ($context === null) {
             return $this->shortcuts;

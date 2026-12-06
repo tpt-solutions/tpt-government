@@ -6,6 +6,36 @@
  * supporting various eviction policies and performance optimization
  */
 
+/**
+ * Storage codec for cache entries. JSON, not serialize(): unserialize() on
+ * cache data is an object-injection risk, and JSON cannot instantiate objects.
+ */
+trait CacheEntryCodec
+{
+    private function encodeEntry($data): string
+    {
+        return json_encode($data, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Decode a stored entry. Returns null for missing, corrupt or non-array data.
+     */
+    private function decodeEntry($raw): ?array
+    {
+        if (!is_string($raw) || $raw === '') {
+            return null;
+        }
+
+        try {
+            $decoded = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            return null;
+        }
+
+        return is_array($decoded) ? $decoded : null;
+    }
+}
+
 class MultiLayerCache implements CacheInterface
 {
     private $layers = [];
@@ -566,6 +596,8 @@ class MemoryCacheLayer
  */
 class FileCacheLayer
 {
+    use CacheEntryCodec;
+
     private $cacheDir;
     private $maxSize;
     private $evictionPolicy;
@@ -597,9 +629,9 @@ class FileCacheLayer
             return null;
         }
 
-        $data = unserialize(file_get_contents($filePath), ['allowed_classes' => false]);
+        $data = $this->decodeEntry(file_get_contents($filePath));
 
-        if ($this->isExpired($data)) {
+        if ($data === null || $this->isExpired($data)) {
             unlink($filePath);
             return null;
         }
@@ -618,7 +650,7 @@ class FileCacheLayer
             'created' => time()
         ];
 
-        if (file_put_contents($filePath, serialize($data)) === false) {
+        if (file_put_contents($filePath, $this->encodeEntry($data)) === false) {
             return false;
         }
 
@@ -654,7 +686,8 @@ class FileCacheLayer
     public function has($key)
     {
         $filePath = $this->getFilePath($key);
-        return file_exists($filePath) && !$this->isExpired(unserialize(file_get_contents($filePath), ['allowed_classes' => false]));
+        $data = $this->decodeEntry(file_get_contents($filePath));
+        return $data !== null && !$this->isExpired($data);
     }
 
     public function shouldEvict()
@@ -669,7 +702,7 @@ class FileCacheLayer
 
         foreach ($files as $file) {
             $key = basename($file, '.cache');
-            $cacheItems[$key] = unserialize(file_get_contents($file), ['allowed_classes' => false]);
+            $cacheItems[$key] = $this->decodeEntry(file_get_contents($file)) ?? [];
         }
 
         $keysToEvict = $this->evictionPolicy->getKeysToEvict($cacheItems);
@@ -686,8 +719,8 @@ class FileCacheLayer
         $files = glob($this->cacheDir . '*.cache');
 
         foreach ($files as $file) {
-            $data = unserialize(file_get_contents($file), ['allowed_classes' => false]);
-            if ($this->isExpired($data)) {
+            $data = $this->decodeEntry(file_get_contents($file));
+            if ($data === null || $this->isExpired($data)) {
                 unlink($file);
             }
         }
@@ -734,6 +767,8 @@ class FileCacheLayer
  */
 class DatabaseCacheLayer
 {
+    use CacheEntryCodec;
+
     private $db;
     private $tableName;
     private $maxSize;
@@ -809,13 +844,13 @@ class DatabaseCacheLayer
 
         $this->evictionPolicy->recordAccess($key);
 
-        return unserialize($result['cache_value'], ['allowed_classes' => false]);
+        return $this->decodeEntry($result['cache_value']);
     }
 
     public function set($key, $value, $ttl = 0)
     {
         $expiresAt = $ttl > 0 ? date('Y-m-d H:i:s', time() + $ttl) : null;
-        $serializedValue = serialize($value);
+        $serializedValue = $this->encodeEntry($value);
 
         $stmt = $this->db->prepare("
             INSERT INTO {$this->tableName} (cache_key, cache_value, expires_at)

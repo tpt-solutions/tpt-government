@@ -243,7 +243,7 @@ class DeploymentManager
     /**
      * Get deployment history
      */
-    public function getDeploymentHistory(string $environment = null, int $limit = 50): array
+    public function getDeploymentHistory(?string $environment = null, int $limit = 50): array
     {
         try {
             $sql = "SELECT * FROM deployments WHERE 1=1";

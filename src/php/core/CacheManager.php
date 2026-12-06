@@ -55,7 +55,6 @@ class CacheManager
             'memcached_port' => 11211,
             'compression_enabled' => true,
             'compression_threshold' => 1024, // Compress items > 1KB
-            'serialization_method' => 'json', // json, igbinary, serialize
             'enable_cache_warming' => true,
             'cache_warming_interval' => 3600, // 1 hour
             'enable_performance_monitoring' => true
@@ -249,7 +248,7 @@ class CacheManager
     /**
      * Set value in all available cache layers
      */
-    public function set(string $key, $value, int $ttl = null): bool
+    public function set(string $key, $value, ?int $ttl = null): bool
     {
         $ttl = $ttl ?? $this->config['memory_cache_ttl'];
         $serializedData = $this->serializeData($value);
@@ -388,7 +387,7 @@ class CacheManager
     /**
      * Cache database query results
      */
-    public function rememberQuery(string $sql, array $params = [], int $ttl = null): array
+    public function rememberQuery(string $sql, array $params = [], ?int $ttl = null): array
     {
         $queryHash = $this->generateQueryHash($sql, $params);
         $cacheKey = "query:{$queryHash}";
@@ -617,30 +616,28 @@ class CacheManager
     }
 
     /**
-     * Serialize data for storage
+     * Encode data for storage. JSON only: unserialize() on cache data is an
+     * object-injection risk, and JSON cannot instantiate objects.
      */
-    private function serializeData($data)
+    private function serializeData($data): string
     {
-        if ($this->config['serialization_method'] === 'json') {
-            return json_encode($data);
-        } elseif ($this->config['serialization_method'] === 'igbinary' && extension_loaded('igbinary')) {
-            return igbinary_serialize($data);
-        } else {
-            return serialize($data);
-        }
+        return json_encode($data, JSON_THROW_ON_ERROR);
     }
 
     /**
-     * Unserialize data from storage
+     * Decode data read from storage. Corrupt entries return null, which callers
+     * treat as a cache miss.
      */
     private function unserializeData($data)
     {
-        if ($this->config['serialization_method'] === 'json') {
-            return json_decode($data, true);
-        } elseif ($this->config['serialization_method'] === 'igbinary' && extension_loaded('igbinary')) {
-            return igbinary_unserialize($data);
-        } else {
-            return unserialize($data, ['allowed_classes' => false]);
+        if (!is_string($data)) {
+            return null;
+        }
+
+        try {
+            return json_decode($data, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            return null;
         }
     }
 

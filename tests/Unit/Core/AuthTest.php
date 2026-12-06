@@ -9,8 +9,8 @@
 namespace TPT\Tests\Unit\Core;
 
 use PHPUnit\Framework\TestCase;
-use TPT\Core\Auth;
-use TPT\Core\Database;
+use Core\Auth;
+use Core\Database;
 use PDO;
 
 /**

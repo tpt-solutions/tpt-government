@@ -115,7 +115,8 @@ describe('ValidationUtils', () => {
             const result = ValidationUtils.checkPasswordStrength('123');
             expect(result.score).toBe(1);
             expect(result.strength).toBe('weak');
-            expect(result.checks.length).toBe(1);
+            expect(result.checks.length).toBe(false);
+            expect(result.checks.number).toBe(true);
         });
 
         test('should return medium password for moderate strength', () => {

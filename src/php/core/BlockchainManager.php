@@ -789,7 +789,7 @@ class BlockchainManager
     /**
      * Get transaction history
      */
-    public function getTransactionHistory(string $walletId = null, array $filters = []): array
+    public function getTransactionHistory(?string $walletId = null, array $filters = []): array
     {
         $transactions = $this->transactions;
 

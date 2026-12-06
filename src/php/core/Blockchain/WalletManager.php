@@ -142,7 +142,7 @@ class WalletManager
     /**
      * Get wallet balance
      */
-    public function getWalletBalance(string $walletId, string $currency = null): array
+    public function getWalletBalance(string $walletId, ?string $currency = null): array
     {
         if (!isset($this->wallets[$walletId])) {
             return [
@@ -433,7 +433,7 @@ class WalletManager
     /**
      * Get wallet statistics
      */
-    public function getWalletStatistics(string $userId = null): array
+    public function getWalletStatistics(?string $userId = null): array
     {
         $stats = [
             'total_wallets' => count($this->wallets),

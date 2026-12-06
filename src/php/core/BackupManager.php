@@ -128,7 +128,7 @@ class BackupManager
     /**
      * Create database backup with compression and optional encryption
      */
-    public function createDatabaseBackup(string $backupName = null, array $options = []): array
+    public function createDatabaseBackup(?string $backupName = null, array $options = []): array
     {
         $options = array_merge([
             'compress' => true,
@@ -201,7 +201,7 @@ class BackupManager
     /**
      * Create filesystem backup with compression
      */
-    public function createFilesystemBackup(array $paths, string $backupName = null, array $options = []): array
+    public function createFilesystemBackup(array $paths, ?string $backupName = null, array $options = []): array
     {
         $options = array_merge([
             'compress' => true,
@@ -276,7 +276,7 @@ class BackupManager
     /**
      * Create full system backup (database + filesystem)
      */
-    public function createFullBackup(array $fsPaths, string $backupName = null, array $options = []): array
+    public function createFullBackup(array $fsPaths, ?string $backupName = null, array $options = []): array
     {
         $options = array_merge([
             'compress' => true,

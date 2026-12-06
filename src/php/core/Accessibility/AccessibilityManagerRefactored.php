@@ -62,7 +62,7 @@ class AccessibilityManagerRefactored
     /**
      * Static factory method for easy instantiation
      */
-    public static function create(Container $container = null, array $config = []): self
+    public static function create(?Container $container = null, array $config = []): self
     {
         $screenReaderManager = $container?->get(ScreenReaderManager::class) ?? new ScreenReaderManager();
         $keyboardManager = $container?->get(KeyboardNavigationManager::class) ?? new KeyboardNavigationManager();

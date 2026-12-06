@@ -416,7 +416,7 @@ class NotificationManager
     /**
      * Get notification templates
      */
-    public function getTemplates(string $channel = null): array
+    public function getTemplates(?string $channel = null): array
     {
         if ($channel) {
             return array_filter($this->templates, function($template) use ($channel) {

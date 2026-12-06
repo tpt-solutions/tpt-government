@@ -703,7 +703,7 @@ class TokenManager
     /**
      * Get token analytics
      */
-    public function getTokenAnalytics(string $tokenId = null): array
+    public function getTokenAnalytics(?string $tokenId = null): array
     {
         $analytics = [
             'total_tokens' => count($this->tokens),

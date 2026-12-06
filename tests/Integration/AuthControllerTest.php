@@ -9,11 +9,11 @@
 namespace TPT\Tests\Integration;
 
 use PHPUnit\Framework\TestCase;
-use TPT\Core\AuthController;
-use TPT\Core\Database;
-use TPT\Core\Request;
-use TPT\Core\Response;
-use TPT\Core\Session;
+use Core\AuthController;
+use Core\Database;
+use Core\Request;
+use Core\Response;
+use Core\Session;
 use PDO;
 
 /**

@@ -364,7 +364,7 @@ class PaymentGateway
     /**
      * Process refund
      */
-    public function processRefund(string $transactionId, float $amount = null, string $reason = ''): array
+    public function processRefund(string $transactionId, ?float $amount = null, string $reason = ''): array
     {
         $transaction = $this->getTransaction($transactionId);
 

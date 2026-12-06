@@ -328,7 +328,7 @@ class BuildingInspectionRepository extends BaseRepository
     /**
      * Get inspection pass/fail rates
      */
-    public function getPassFailRates(string $startDate = null, string $endDate = null): array
+    public function getPassFailRates(?string $startDate = null, ?string $endDate = null): array
     {
         $startDate = $startDate ?? date('Y-m-d', strtotime('-30 days'));
         $endDate = $endDate ?? date('Y-m-d');

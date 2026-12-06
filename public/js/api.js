@@ -540,6 +540,7 @@ class APIClient {
 window.API = new APIClient();
 
 // Export for module use
+/* global module */
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = APIClient;
 }

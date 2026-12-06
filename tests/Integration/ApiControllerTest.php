@@ -9,12 +9,12 @@
 namespace TPT\Tests\Integration;
 
 use PHPUnit\Framework\TestCase;
-use TPT\Core\ApiController;
-use TPT\Core\Database;
-use TPT\Core\Request;
-use TPT\Core\Response;
-use TPT\Core\Router;
-use TPT\Core\Application;
+use Core\ApiController;
+use Core\Database;
+use Core\Request;
+use Core\Response;
+use Core\Router;
+use Core\Application;
 use PDO;
 
 /**

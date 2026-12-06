@@ -276,7 +276,7 @@ class DeveloperPortal
     /**
      * Get usage analytics
      */
-    public function getUsageAnalytics(string $developerId = null, array $filters = []): array
+    public function getUsageAnalytics(?string $developerId = null, array $filters = []): array
     {
         $analytics = [
             'total_developers' => count($this->developers),

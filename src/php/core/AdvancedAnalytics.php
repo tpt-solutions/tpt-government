@@ -36,7 +36,7 @@ class AdvancedAnalytics
     /**
      * Track user event
      */
-    public function trackEvent(string $eventType, array $eventData, int $userId = null): void
+    public function trackEvent(string $eventType, array $eventData, ?int $userId = null): void
     {
         $this->behaviorTracker->trackEvent($eventType, $eventData, $userId);
     }
@@ -100,7 +100,7 @@ class AdvancedAnalytics
     /**
      * Generate automated insights
      */
-    public function generateInsights(string $insightType = null): array
+    public function generateInsights(?string $insightType = null): array
     {
         return $this->insightGenerator->generateInsights($insightType);
     }

@@ -406,7 +406,7 @@ class PerformanceOptimizer
     /**
      * Set cached data with performance tracking
      */
-    public function setCached(string $key, $data, int $ttl = null): bool
+    public function setCached(string $key, $data, ?int $ttl = null): bool
     {
         $startTime = microtime(true);
 
@@ -800,7 +800,7 @@ class PerformanceOptimizer
     /**
      * Invalidate CDN cache
      */
-    public function invalidateCDNCache(string $path = null): bool
+    public function invalidateCDNCache(?string $path = null): bool
     {
         if ($path) {
             return $this->cdn->invalidatePath($path);
@@ -866,7 +866,7 @@ class CacheManager {
 class CDNManager {
     public function configureProvider(string $provider, array $config): void {}
     public function configureInvalidationRules(array $rules): void {}
-    public function uploadAsset(string $path, string $type, string $cacheControl = null): ?string { return null; }
+    public function uploadAsset(string $path, string $type, ?string $cacheControl = null): ?string { return null; }
     public function invalidatePath(string $path): bool { return true; }
     public function invalidateAll(): bool { return true; }
     public function getPerformanceMetrics(): array { return []; }

@@ -537,16 +537,18 @@ class ValidationUtils {
      * Validate email address
      */
     static isValidEmail(email) {
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        // Local part is dot-separated atoms, so leading, trailing and consecutive dots are rejected.
+        const emailRegex = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[^\s@]+\.[^\s@]+$/;
         return emailRegex.test(email);
     }
 
     /**
-     * Validate phone number
+     * Validate phone number (E.164-style: optional +, 7 to 15 digits, no leading zero).
+     * Spaces, hyphens, dots and brackets are ignored.
      */
     static isValidPhone(phone) {
-        const phoneRegex = /^[\+]?[1-9][\d]{0,15}$/;
-        return phoneRegex.test(phone.replace(/[\s\-\(\)]/g, ''));
+        const phoneRegex = /^\+?[1-9]\d{6,14}$/;
+        return phoneRegex.test(phone.replace(/[\s\-().]/g, ''));
     }
 
     /**
@@ -588,7 +590,8 @@ class ValidationUtils {
 
         return {
             score: strength,
-            strength: strength < 3 ? 'weak' : strength < 4 ? 'medium' : 'strong',
+            // Out of 5 checks: 0-2 weak, 3-4 medium, 5 strong
+            strength: strength < 3 ? 'weak' : strength < 5 ? 'medium' : 'strong',
             checks: {
                 length: checks[0],
                 lowercase: checks[1],
@@ -608,3 +611,9 @@ window.DateUtils = DateUtils;
 window.URLUtils = URLUtils;
 window.NotificationUtils = NotificationUtils;
 window.ValidationUtils = ValidationUtils;
+
+// CommonJS export for Jest (tests import named classes). Browsers have no module object, so this is skipped there.
+/* global module */
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { DOMUtils, FormUtils, StorageUtils, DateUtils, URLUtils, NotificationUtils, ValidationUtils };
+}

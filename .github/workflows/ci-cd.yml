@@ -3,8 +3,8 @@
 # Required (blocking) jobs: secret scan, PHP syntax + dependency audit,
 # migrations on a fresh MySQL, container build + health check.
 #
-# Non-blocking jobs (continue-on-error) are known-red and tracked in todo.md
-# under P2 "Tests". Remove continue-on-error once they pass.
+# The PHPUnit step is non-blocking (continue-on-error) because its suite is still red;
+# tracked in todo.md under P2 "Tests". Remove continue-on-error once it passes.
 
 name: CI
 
@@ -105,13 +105,9 @@ jobs:
         run: npm ci
 
       - name: ESLint
-        # TODO(P2 Tests): 89 lint errors on public/js; fix and remove continue-on-error.
-        continue-on-error: true
         run: npm run lint
 
       - name: Jest
-        # TODO(P2 Tests): 39 failing tests in tests/Unit/Utils; fix and remove continue-on-error.
-        continue-on-error: true
         run: npm test
 
   docker:

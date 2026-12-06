@@ -284,13 +284,14 @@ class SharedCacheService
     private function loadCache()
     {
         if (file_exists($this->cacheFile)) {
-            $this->cache = unserialize(file_get_contents($this->cacheFile), ['allowed_classes' => false]) ?: [];
+            $decoded = json_decode((string) file_get_contents($this->cacheFile), true);
+            $this->cache = is_array($decoded) ? $decoded : [];
         }
     }
 
     private function saveCache()
     {
-        file_put_contents($this->cacheFile, serialize($this->cache), LOCK_EX);
+        file_put_contents($this->cacheFile, json_encode($this->cache, JSON_THROW_ON_ERROR), LOCK_EX);
     }
 }
 

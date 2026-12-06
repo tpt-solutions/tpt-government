@@ -389,7 +389,7 @@ class AccessPatternWarmingStrategy extends CacheWarmingStrategy
         foreach ($logs as $log) {
             $pattern = $this->parseLogEntry($log);
             if ($pattern) {
-                $key = $pattern['source'] . ':' . serialize($pattern['params']);
+                $key = $pattern['source'] . ':' . json_encode($pattern['params']);
                 if (!isset($patterns[$key])) {
                     $patterns[$key] = $pattern;
                     $patterns[$key]['count'] = 0;
@@ -480,14 +480,14 @@ class PredictiveWarmingStrategy extends CacheWarmingStrategy
 
         // Count access patterns
         foreach ($this->historicalData as $access) {
-            $key = $access['source'] . ':' . serialize($access['params']);
+            $key = $access['source'] . ':' . json_encode($access['params']);
             $accessCounts[$key] = ($accessCounts[$key] ?? 0) + 1;
         }
 
         // Generate predictions based on access frequency
         foreach ($accessCounts as $key => $count) {
             list($source, $params) = explode(':', $key, 2);
-            $params = unserialize($params, ['allowed_classes' => false]);
+            $params = json_decode($params, true) ?? [];
 
             $predictions[] = [
                 'source' => $source,

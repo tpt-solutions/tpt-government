@@ -45,6 +45,14 @@ php -S localhost:8000 -t public public/index.php
 
 With `APP_ENV=local` and no database configured, a demo admin login is available: `admin@gov.local` / `password`. This login is disabled in every other environment.
 
+To create a real administrator on a migrated database, set the password in the environment (never on the command line) and run:
+
+```bash
+TPT_PASSWORD='use-a-long-passphrase' php bin/tpt user:create --email=ops@agency.example --name="Ops Admin" --role=admin
+```
+
+Passwords must be at least 12 characters. `--password-stdin` reads the password from standard input instead. Other `bin/tpt` commands are not implemented yet.
+
 ## 📋 What Makes TPT Special
 
 ### 🎯 **Built for Government Agencies**
@@ -235,29 +243,36 @@ Planned guides (user manual, security guide, plugin development, contributing) a
 
 ## 🔒 Security Features
 
+Status key: ✅ verified by a check in this repository (noted in brackets) · 🚧 planned or not yet verified. Items marked 🚧 are not guaranteed by the current code.
+
 ### Authentication
-- ✅ Multi-Factor Authentication (MFA)
-- ✅ OAuth 2.0 & OpenID Connect
-- ✅ Passwordless Authentication
-- ✅ Biometric Support (WebAuthn)
+- ✅ Password login with password hashing and session regeneration on login
+- ✅ CSRF protection on login and logout (GET /api/csrf)
+- ✅ Login rate limiting, client IP read from trusted proxies only
+- 🚧 Multi-Factor Authentication (MFA): code exists in src/php/core/MultiFactorAuth.php, not tested
+- 🚧 OAuth 2.0 & OpenID Connect: code exists in src/php/core/OAuthManager.php, not tested
+- 🚧 Passwordless authentication
+- 🚧 Biometric support (WebAuthn)
 
 ### Authorization
-- ✅ Role-Based Access Control (RBAC)
-- ✅ Attribute-Based Access Control (ABAC)
-- ✅ Fine-Grained Permissions
-- ✅ Session Management
+- ✅ Role-based access: `auth` and `admin` route middleware (anonymous → 302/401, citizen → 403 on /admin)
+- 🚧 Attribute-based access control (ABAC)
+- 🚧 Fine-grained permissions
+- ✅ Session management: HttpOnly, SameSite=Strict cookies; Secure when served over HTTPS
 
 ### Data Protection
-- ✅ End-to-End Encryption
-- ✅ Data at Rest Encryption
-- ✅ Secure Key Management
-- ✅ GDPR Compliance
+- ✅ Password hashes are never returned by the API
+- 🚧 Encryption at rest (EncryptionManager exists, not verified)
+- 🚧 Secure key management
+- 🚧 GDPR compliance tooling (not verified; audit-log and retention code exists but is untested)
 
 ### Network Security
-- ✅ SSL/TLS Encryption
-- ✅ Security Headers (CSP, HSTS, etc.)
-- ✅ Rate Limiting & DDoS Protection
-- ✅ Network Segmentation
+- ✅ Security headers from the app: X-Content-Type-Options, X-Frame-Options, Referrer-Policy, X-XSS-Protection
+- ✅ CORS limited to origins in CORS_ALLOWED_ORIGINS (same-origin only when unset)
+- ✅ Rate limiting on login (not a DDoS defence; use your edge or load balancer for that)
+- 🚧 Content-Security-Policy and HSTS: set in k8s/ingress.yaml and `nginx/`, not verified end-to-end
+- 🚧 TLS termination and certificates: depend on your deployment
+- 🚧 Network segmentation
 
 ## 📈 Performance
 

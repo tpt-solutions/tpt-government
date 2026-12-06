@@ -263,7 +263,7 @@ class LegalDocumentManager
     /**
      * Create a new legal document
      */
-    public function createDocument(array $documentData, string $filePath = null): array
+    public function createDocument(array $documentData, ?string $filePath = null): array
     {
         try {
             // Validate document data
@@ -344,7 +344,7 @@ class LegalDocumentManager
     /**
      * Update document content and create new version
      */
-    public function updateDocument(string $documentId, array $updateData, string $userId, string $filePath = null): array
+    public function updateDocument(string $documentId, array $updateData, string $userId, ?string $filePath = null): array
     {
         try {
             // Get current document
@@ -849,7 +849,7 @@ class LegalDocumentManager
         ];
     }
 
-    private function createDocumentVersion(string $documentId, string $version, string $createdBy, string $filePath = null, string $changes = null): void
+    private function createDocumentVersion(string $documentId, string $version, string $createdBy, ?string $filePath = null, ?string $changes = null): void
     {
         $versionId = 'ver_' . uniqid() . '_' . time();
 

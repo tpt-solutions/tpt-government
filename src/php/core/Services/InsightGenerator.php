@@ -21,7 +21,7 @@ class InsightGenerator
     /**
      * Generate automated insights
      */
-    public function generateInsights(string $insightType = null): array
+    public function generateInsights(?string $insightType = null): array
     {
         $insights = [];
 

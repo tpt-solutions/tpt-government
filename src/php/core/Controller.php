@@ -117,7 +117,7 @@ abstract class Controller
      * @param array|null $data Data to validate (defaults to POST)
      * @return array Validation result
      */
-    protected function validate(array $rules, array $data = null): array
+    protected function validate(array $rules, ?array $data = null): array
     {
         if (!$this->request) {
             return ['valid' => false, 'errors' => ['Request not available']];

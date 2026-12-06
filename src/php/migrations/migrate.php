@@ -12,6 +12,10 @@
  *   DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD
  */
 
+// Read the project's .env (values already set in the environment win)
+require_once dirname(__DIR__) . '/bootstrap/env.php';
+tpt_load_env(dirname(__DIR__, 3) . '/.env');
+
 $host = getenv('DB_HOST') ?: '127.0.0.1';
 $port = getenv('DB_PORT') ?: '3306';
 $name = getenv('DB_NAME') ?: getenv('DB_DATABASE') ?: 'tpt_government';

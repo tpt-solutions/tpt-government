@@ -1,333 +1,115 @@
-# 🚀 Getting Started with TPT Government Platform
+# Getting Started
 
-Welcome to the TPT Government Platform! This guide will get you up and running in just 5 minutes, even if you've never deployed software before.
+This guide gets a local copy of the TPT Government Platform running with a MySQL database and creates the first administrator. Every command here was run from a clean copy of the repository.
 
-## 🎯 Quick Start Options
+Written for: developers and system administrators setting up the platform for the first time.
 
-### Option 1: One-Click Docker (Easiest - 2 Minutes)
+## Requirements
 
-If you have Docker installed, this is the fastest way:
+- PHP 8.2 or later, with the `pdo_mysql` extension enabled
+- Composer 2
+- MySQL 8.0 (or Docker, to run it in a container)
 
-```bash
-# Step 1: Download the platform
-git clone https://github.com/your-org/tpt-gov-platform.git
-cd tpt-gov-platform
+Node.js is optional. The front end is plain JavaScript in `public/` and has no build step.
 
-# Step 2: Start everything automatically
-./deploy.sh deploy
-
-# Step 3: Open your browser
-# Visit: http://localhost
-```
-
-**That's it!** Your government platform is now running.
-
-### Option 2: Guided Setup (For Beginners)
-
-Don't have Docker? No problem! Follow our step-by-step wizard:
-
-#### Step 1: Download and Install
-
-**Windows Users:**
-1. Download the platform ZIP file from [GitHub Releases](https://github.com/your-org/tpt-gov-platform/releases)
-2. Extract to `C:\tpt-platform`
-3. Double-click `setup.exe`
-
-**Mac Users:**
-1. Download from [GitHub Releases](https://github.com/your-org/tpt-gov-platform/releases)
-2. Open the DMG file
-3. Drag TPT Platform to Applications folder
-
-**Linux Users:**
-```bash
-# Using package manager
-sudo apt install tpt-gov-platform  # Ubuntu/Debian
-sudo dnf install tpt-gov-platform  # Fedora/RHEL
-```
-
-#### Step 2: Run the Setup Wizard
-
-The setup wizard will guide you through:
-- ✅ Database configuration (we handle this for you)
-- ✅ Admin user creation
-- ✅ Basic settings
-- ✅ Security setup
-
-#### Step 3: Access Your Platform
-
-After setup completes:
-- **Main Site**: http://localhost
-- **Admin Panel**: http://localhost/admin
-- **API Documentation**: http://localhost/api/docs
-
-## 📋 What Happens During Setup
-
-### Automatic Configuration
-The platform automatically configures:
-
-**🔒 Security**
-- SSL certificates (for HTTPS)
-- Firewall rules
-- Security headers
-- Admin password (randomly generated)
-
-**💾 Database**
-- MySQL database creation
-- Tables and initial data
-- User accounts and permissions
-
-**⚙️ Services**
-- Web server (Nginx/Apache)
-- Background job processing
-- Email sending capabilities
-- File storage setup
-
-**📊 Monitoring**
-- Health check endpoints
-- Basic monitoring dashboard
-- Log file setup
-
-## 🎛️ First Login
-
-### Admin Access
-1. Go to: http://localhost/admin
-2. Username: `admin`
-3. Password: Check the setup completion screen (or logs)
-
-### Change Default Password
-**Important:** Change the admin password immediately!
-
-1. Login to admin panel
-2. Go to Settings → Security
-3. Change admin password
-4. Set up two-factor authentication
-
-## 🏗️ Understanding Your Platform
-
-### Main Components
-
-```
-🌐 Public Website (http://localhost)
-   ├── Home Page
-   ├── Services Directory
-   ├── Document Library
-   ├── Contact Forms
-   └── Citizen Portal
-
-🔧 Admin Panel (http://localhost/admin)
-   ├── Dashboard & Analytics
-   ├── User Management
-   ├── Content Management
-   ├── Workflow Designer
-   └── System Settings
-
-📡 API Endpoints (http://localhost/api)
-   ├── RESTful APIs
-   ├── Third-party Integrations
-   ├── Mobile App Support
-   └── Webhook Endpoints
-```
-
-### Key Features Available Immediately
-
-**📄 Document Management**
-- Upload government forms and documents
-- Automatic categorization with AI
-- Version control and collaboration
-- Public document library
-
-**👥 User Management**
-- Citizen registration and profiles
-- Role-based permissions
-- Bulk user import/export
-- User activity tracking
-
-**🔄 Workflow Automation**
-- Pre-built approval workflows
-- Custom form processing
-- Automated notifications
-- Task assignment and tracking
-
-**📊 Reporting & Analytics**
-- Real-time dashboards
-- Citizen service usage stats
-- Performance metrics
-- Custom report builder
-
-## 🔧 Basic Configuration
-
-### 1. Organization Settings
+## 1. Get the code and install dependencies
 
 ```bash
-# Access admin panel
-Go to: http://localhost/admin
-
-# Navigate to: Settings → Organization
-- Set your agency name
-- Upload logo and branding
-- Configure contact information
-- Set timezone and language
+git clone https://github.com/PhillipC05/tpt-government.git
+cd tpt-government
+composer install
 ```
 
-### 2. User Registration Setup
+## 2. Start MySQL
+
+Any MySQL 8.0 server works. To use Docker for a throwaway local database:
 
 ```bash
-# Admin Panel → Settings → Registration
-- Enable/disable public registration
-- Set registration requirements
-- Configure email verification
-- Set up approval workflows
+docker run -d --name tpt-mysql -p 3306:3306 \
+  -e MYSQL_ROOT_PASSWORD=change-me-root \
+  -e MYSQL_DATABASE=tpt_gov_db \
+  mysql:8.0
 ```
 
-### 3. Email Configuration
+Wait until `docker exec tpt-mysql mysqladmin ping -uroot -pchange-me-root` reports that the server is alive.
+
+## 3. Configure the environment
 
 ```bash
-# Admin Panel → Settings → Email
-- SMTP server settings
-- Email templates
-- Notification preferences
-- Bulk email capabilities
+cp .env.example .env
 ```
 
-### 4. Security Settings
+Edit `.env` and set the database values:
+
+```ini
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_NAME=tpt_gov_db
+DB_USER=root
+DB_PASSWORD=change-me-root
+```
+
+The web app and the command-line tools both read `.env`. Variables already set in the shell take precedence over the file.
+
+For local development, set `APP_ENV=local` and `APP_DEBUG=true`. Keep `APP_ENV=production` and `APP_DEBUG=false` anywhere else.
+
+## 4. Create the database tables
 
 ```bash
-# Admin Panel → Settings → Security
-- Password policies
-- Session timeouts
-- IP restrictions
-- Audit logging levels
+php src/php/migrations/migrate.php
 ```
 
-## 📚 Learning Resources
+The first run applies every file in `src/php/migrations/`. A second run reports "Database is up to date" and changes nothing.
 
-### 📖 User Guides
-- **[Citizen Portal Guide](user/citizen-portal.md)** - How citizens use the platform
-- **[Admin Quick Start](admin/quick-start.md)** - Essential admin tasks
-- **[Workflow Designer](admin/workflows.md)** - Creating automated processes
+## 5. Create the first administrator
 
-### 🎥 Video Tutorials
-- **[5-Minute Setup](https://youtube.com/watch?v=setup-video)** - Complete installation
-- **[First Hour](https://youtube.com/watch?v=first-hour)** - Basic configuration
-- **[Advanced Features](https://youtube.com/watch?v=advanced)** - Power user tips
-
-### 💬 Community Support
-- **Forum**: [community.tpt.gov](https://community.tpt.gov)
-- **Live Chat**: Available in admin panel
-- **Email Support**: support@tpt.gov
-
-## 🚨 Troubleshooting
-
-### Common Issues
-
-**❌ "Port 80 already in use"**
 ```bash
-# Stop other web servers
-sudo systemctl stop apache2  # Linux
-# Or change port in configuration
+TPT_PASSWORD='a-passphrase-of-at-least-12-characters' \
+  php bin/tpt user:create --email=ops@agency.example --name="Ops Admin" --role=admin
 ```
 
-**❌ "Database connection failed"**
+Use `--password-stdin` instead of `TPT_PASSWORD` to pipe the password in. The password is never accepted as a command-line argument.
+
+Run `php bin/tpt help` for the list of commands.
+
+## 6. Start the web server
+
 ```bash
-# Check if MySQL is running
-sudo systemctl status mysql
-
-# Reset database password
-./deploy.sh reset-db
+php -S localhost:8000 -t public public/index.php
 ```
 
-**❌ "Permission denied"**
-```bash
-# Fix file permissions
-sudo chown -R www-data:www-data /var/www/tpt-platform
-sudo chmod -R 755 /var/www/tpt-platform
+Then open:
+
+- http://localhost:8000/health returns `200` when the app and its routing work
+- http://localhost:8000/login to sign in with the account from step 5
+- http://localhost:8000/admin is available only to accounts with the `admin` role
+
+For production, serve `public/` through Apache (`public/.htaccess` is the front controller) or Nginx (see `nginx/`), with TLS terminated in front of the app. Set `TRUSTED_PROXIES` to the proxy's address so that client IPs and `Secure` cookies are read correctly.
+
+## Cross-origin API access
+
+The API allows no cross-origin requests by default. To let another site call `/api`, list its origin in `.env`:
+
+```ini
+CORS_ALLOWED_ORIGINS=https://portal.agency.example
 ```
 
-**❌ "SSL certificate error"**
-```bash
-# Run SSL setup
-./deploy.sh setup-ssl
+Wildcards are ignored.
 
-# Or disable SSL for testing
-# Edit .env file: APP_SSL=false
-```
+## Troubleshooting
 
-### Getting Help
+| Symptom | Likely cause |
+|---|---|
+| `could not find driver` | `pdo_mysql` is not enabled in PHP. Enable it in `php.ini`. |
+| `Database connection failed` in the migration output | `.env` values are wrong, or MySQL is not running. |
+| `An account for ... already exists` | The administrator was already created. Sign in instead. |
+| Login returns `429` | Login rate limit reached for your IP (6 attempts). Wait for the window to pass. |
+| `/admin` returns `403` | The account does not have the `admin` role. |
 
-1. **Check Logs**: `./deploy.sh logs`
-2. **Run Diagnostics**: `./deploy.sh diagnose`
-3. **Reset Setup**: `./deploy.sh reset`
-4. **Contact Support**: support@tpt.gov
+## What is not covered yet
 
-## 🔄 Next Steps
+- A demo data set and a setup wizard
+- `bin/tpt` commands other than `user:create` (`migrate`, `seed`, `make:module`, `health`)
+- The Docker Compose stack as a single command. The Dockerfile builds (`docker build --target app .`); the full Compose stack has not been run end to end.
 
-### Immediate Actions (First Day)
-- [ ] Change default admin password
-- [ ] Set up your organization branding
-- [ ] Configure email settings
-- [ ] Create your first user accounts
-- [ ] Upload initial documents
-
-### Week 1 Goals
-- [ ] Set up basic workflows
-- [ ] Configure user roles and permissions
-- [ ] Create citizen registration forms
-- [ ] Set up automated notifications
-- [ ] Test all major features
-
-### Month 1 Goals
-- [ ] Integrate with existing systems
-- [ ] Set up advanced security policies
-- [ ] Create comprehensive documentation
-- [ ] Train staff on platform usage
-- [ ] Plan for scaling and performance
-
-## 🎯 Success Metrics
-
-Track these to ensure successful adoption:
-
-**📈 User Engagement**
-- Daily active users
-- Form submissions per day
-- Document downloads
-- Service request completion rate
-
-**⚡ Performance**
-- Page load times (< 2 seconds)
-- Uptime (> 99%)
-- Error rates (< 1%)
-- User satisfaction scores
-
-**🔒 Security**
-- Failed login attempts
-- Security incidents
-- Compliance audit results
-- Data breach prevention
-
-## 📞 Need Help?
-
-### Quick Support Options
-- **📧 Email**: support@tpt.gov
-- **💬 Live Chat**: Available 9 AM - 5 PM EST
-- **📚 Documentation**: [docs.tpt.gov](https://docs.tpt.gov)
-- **🎥 Video Guides**: [YouTube Channel](https://youtube.com/tpt-gov)
-
-### Professional Services
-- **Implementation Consulting**: Custom setup and configuration
-- **Training Workshops**: Hands-on training for your team
-- **Integration Services**: Connect with existing government systems
-- **Ongoing Support**: 24/7 technical support packages
-
----
-
-## 🎉 Congratulations!
-
-You've successfully deployed the TPT Government Platform! This is a major step toward modernizing your government services.
-
-**Remember**: Start small, learn as you go, and scale up as you become comfortable with the platform.
-
-**Need help?** We're here to support you every step of the way!
-
----
-
-[← Back to README](../README.md) | [Admin Guide](admin/README.md) | [User Guide](user/README.md)
+[Back to README](../README.md)

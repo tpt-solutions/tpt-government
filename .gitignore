@@ -62,3 +62,6 @@ tpt-government-landing.zip
 # TLS private keys (keep docker/nginx/ssl/README.md tracked)
 docker/nginx/ssl/*.pem
 docker/nginx/ssl/*.key
+
+# Real Kubernetes secrets: copy k8s/secrets.example.yaml and fill in values
+k8s/secrets.yaml

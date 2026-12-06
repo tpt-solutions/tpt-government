@@ -412,7 +412,7 @@ class Internationalization
     /**
      * Check if locale is RTL
      */
-    public function isRtl(string $locale = null): bool
+    public function isRtl(?string $locale = null): bool
     {
         $locale = $locale ?? $this->currentLocale;
         return isset($this->supportedLocales[$locale]) &&
@@ -422,7 +422,7 @@ class Internationalization
     /**
      * Translate a key
      */
-    public function translate(string $key, array $params = [], string $locale = null): string
+    public function translate(string $key, array $params = [], ?string $locale = null): string
     {
         $locale = $locale ?? $this->currentLocale;
 
@@ -446,7 +446,7 @@ class Internationalization
     /**
      * Translate with pluralization
      */
-    public function translatePlural(string $key, int $count, array $params = [], string $locale = null): string
+    public function translatePlural(string $key, int $count, array $params = [], ?string $locale = null): string
     {
         $locale = $locale ?? $this->currentLocale;
 
@@ -501,7 +501,7 @@ class Internationalization
     /**
      * Format date according to locale
      */
-    public function formatDate(DateTime $date, string $format = 'medium', string $locale = null): string
+    public function formatDate(DateTime $date, string $format = 'medium', ?string $locale = null): string
     {
         $locale = $locale ?? $this->currentLocale;
 
@@ -517,7 +517,7 @@ class Internationalization
     /**
      * Format number according to locale
      */
-    public function formatNumber(float $number, int $decimals = null, string $locale = null): string
+    public function formatNumber(float $number, ?int $decimals = null, ?string $locale = null): string
     {
         $locale = $locale ?? $this->currentLocale;
 
@@ -539,7 +539,7 @@ class Internationalization
     /**
      * Format currency according to locale
      */
-    public function formatCurrency(float $amount, string $currency = null, string $locale = null): string
+    public function formatCurrency(float $amount, ?string $currency = null, ?string $locale = null): string
     {
         $locale = $locale ?? $this->currentLocale;
 
@@ -562,7 +562,7 @@ class Internationalization
     /**
      * Get locale information
      */
-    public function getLocaleInfo(string $locale = null): array
+    public function getLocaleInfo(?string $locale = null): array
     {
         $locale = $locale ?? $this->currentLocale;
 
@@ -576,7 +576,7 @@ class Internationalization
     /**
      * Add translation
      */
-    public function addTranslation(string $key, string $translation, string $locale = null): void
+    public function addTranslation(string $key, string $translation, ?string $locale = null): void
     {
         $locale = $locale ?? $this->currentLocale;
 
@@ -590,7 +590,7 @@ class Internationalization
     /**
      * Add multiple translations
      */
-    public function addTranslations(array $translations, string $locale = null): void
+    public function addTranslations(array $translations, ?string $locale = null): void
     {
         $locale = $locale ?? $this->currentLocale;
 
@@ -604,7 +604,7 @@ class Internationalization
     /**
      * Get all translations for a locale
      */
-    public function getTranslations(string $locale = null): array
+    public function getTranslations(?string $locale = null): array
     {
         $locale = $locale ?? $this->currentLocale;
         return $this->translations[$locale] ?? [];
@@ -613,7 +613,7 @@ class Internationalization
     /**
      * Export translations
      */
-    public function exportTranslations(string $locale = null, string $format = 'php'): string
+    public function exportTranslations(?string $locale = null, string $format = 'php'): string
     {
         $locale = $locale ?? $this->currentLocale;
         $translations = $this->getTranslations($locale);
@@ -627,21 +627,19 @@ class Internationalization
                 // Would require YAML extension
                 return yaml_emit($translations);
             default:
-                return serialize($translations);
+                return json_encode($translations, JSON_THROW_ON_ERROR);
         }
     }
 
     /**
      * Import translations
      */
-    public function importTranslations(string $data, string $format = 'php', string $locale = null): bool
+    public function importTranslations(string $data, string $format = 'json', ?string $locale = null): bool
     {
         $locale = $locale ?? $this->currentLocale;
 
         switch ($format) {
-            case 'php':
-                $translations = include 'data:text/plain;base64,' . base64_encode($data);
-                break;
+            // PHP-format import is refused: it would execute imported code.
             case 'json':
                 $translations = json_decode($data, true);
                 break;
@@ -649,7 +647,8 @@ class Internationalization
                 $translations = yaml_parse($data);
                 break;
             default:
-                $translations = unserialize($data, ['allowed_classes' => false]);
+                // Any other format (including php, which would execute imported code) is refused.
+                return false;
         }
 
         if (is_array($translations)) {
@@ -705,7 +704,7 @@ class Internationalization
     /**
      * Get missing translations
      */
-    public function getMissingTranslations(string $locale = null): array
+    public function getMissingTranslations(?string $locale = null): array
     {
         $locale = $locale ?? $this->currentLocale;
 
@@ -741,7 +740,7 @@ class Internationalization
     /**
      * Generate URL with locale prefix
      */
-    public function generateLocalizedUrl(string $path, string $locale = null): string
+    public function generateLocalizedUrl(string $path, ?string $locale = null): string
     {
         $locale = $locale ?? $this->currentLocale;
 

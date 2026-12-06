@@ -100,7 +100,7 @@ class UserBehaviorTracker
     /**
      * Track user event
      */
-    public function trackEvent(string $eventType, array $eventData, int $userId = null): array
+    public function trackEvent(string $eventType, array $eventData, ?int $userId = null): array
     {
         if (!in_array($eventType, $this->config['tracking_events'])) {
             return [
@@ -176,7 +176,7 @@ class UserBehaviorTracker
     /**
      * Analyze user behavior patterns
      */
-    public function analyzeBehaviorPatterns(int $userId = null, array $filters = []): array
+    public function analyzeBehaviorPatterns(?int $userId = null, array $filters = []): array
     {
         $events = $this->getFilteredEvents($userId, $filters);
 
@@ -210,7 +210,7 @@ class UserBehaviorTracker
     /**
      * Detect behavioral anomalies
      */
-    public function detectAnomalies(int $userId = null): array
+    public function detectAnomalies(?int $userId = null): array
     {
         $events = $this->getFilteredEvents($userId, ['hours' => 24]); // Last 24 hours
 
@@ -245,7 +245,7 @@ class UserBehaviorTracker
     /**
      * Generate behavior insights
      */
-    public function generateInsights(int $userId = null): array
+    public function generateInsights(?int $userId = null): array
     {
         $insights = [];
 
@@ -269,7 +269,7 @@ class UserBehaviorTracker
     /**
      * Export behavior data
      */
-    public function exportBehaviorData(int $userId = null, string $format = 'json'): string
+    public function exportBehaviorData(?int $userId = null, string $format = 'json'): string
     {
         $data = [
             'export_timestamp' => time(),

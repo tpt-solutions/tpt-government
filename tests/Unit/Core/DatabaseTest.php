@@ -9,7 +9,7 @@
 namespace TPT\Tests\Unit\Core;
 
 use PHPUnit\Framework\TestCase;
-use TPT\Core\Database;
+use Core\Database;
 use PDO;
 
 /**

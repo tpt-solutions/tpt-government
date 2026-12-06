@@ -16,7 +16,7 @@ class EventPermitsModule extends ServiceModule {
     private const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
     private const ALLOWED_FILE_TYPES = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png'];
 
-    public function __construct(Database $db = null) {
+    public function __construct(?Database $db = null) {
         parent::__construct();
         $this->db = $db ?: new Database();
         $this->config = $this->loadConfig();

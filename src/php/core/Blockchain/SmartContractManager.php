@@ -359,7 +359,7 @@ class SmartContractManager
     /**
      * Get contract analytics
      */
-    public function getContractAnalytics(string $contractId = null, array $filters = []): array
+    public function getContractAnalytics(?string $contractId = null, array $filters = []): array
     {
         $analytics = [
             'total_contracts' => count($this->contracts),

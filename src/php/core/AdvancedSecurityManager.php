@@ -270,7 +270,7 @@ class AdvancedSecurityManager
     /**
      * Block entity (IP, user, etc.)
      */
-    public function blockEntity(string $entityType, string $entityValue, int $durationMinutes = null, string $reason = ''): bool
+    public function blockEntity(string $entityType, string $entityValue, ?int $durationMinutes = null, string $reason = ''): bool
     {
         $durationMinutes = $durationMinutes ?? $this->config['block_duration_minutes'];
         $blockUntil = time() + ($durationMinutes * 60);

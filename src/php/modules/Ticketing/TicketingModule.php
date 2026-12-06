@@ -755,7 +755,7 @@ class TicketingModule extends ServiceModule
     /**
      * Add ticket comment
      */
-    public function addTicketComment(string $ticketId, string $comment, string $authorType = 'agent', int $authorId = null, array $attachments = []): array
+    public function addTicketComment(string $ticketId, string $comment, string $authorType = 'agent', ?int $authorId = null, array $attachments = []): array
     {
         try {
             $commentData = [

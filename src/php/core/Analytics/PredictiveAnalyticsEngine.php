@@ -161,7 +161,7 @@ class PredictiveAnalyticsEngine
     /**
      * Train prediction model
      */
-    public function trainModel(string $modelId, array $trainingData = null): array
+    public function trainModel(string $modelId, ?array $trainingData = null): array
     {
         if (!isset($this->models[$modelId])) {
             return [
@@ -276,7 +276,7 @@ class PredictiveAnalyticsEngine
     /**
      * Get prediction history
      */
-    public function getPredictionHistory(string $modelId = null, int $limit = 50): array
+    public function getPredictionHistory(?string $modelId = null, int $limit = 50): array
     {
         if ($modelId) {
             return array_slice(

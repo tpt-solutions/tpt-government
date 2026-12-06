@@ -148,7 +148,7 @@ class PerformanceMonitor
     /**
      * Record performance metric
      */
-    public function recordMetric(string $name, $value, array $tags = [], string $sessionId = null): void
+    public function recordMetric(string $name, $value, array $tags = [], ?string $sessionId = null): void
     {
         $metric = [
             'name' => $name,

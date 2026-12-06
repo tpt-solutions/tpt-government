@@ -135,6 +135,18 @@
       "ecmaVersion": "latest",
       "sourceType": "module"
     },
+    "globals": {
+      "DOMUtils": "readonly",
+      "FormUtils": "readonly",
+      "StorageUtils": "readonly",
+      "DateUtils": "readonly",
+      "URLUtils": "readonly",
+      "NotificationUtils": "readonly",
+      "ValidationUtils": "readonly",
+      "API": "readonly",
+      "ComponentRegistry": "readonly",
+      "ComponentRenderer": "readonly"
+    },
     "rules": {
       "no-unused-vars": "warn",
       "no-console": "off",

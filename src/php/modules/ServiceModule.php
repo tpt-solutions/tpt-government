@@ -516,7 +516,7 @@ abstract class ServiceModule
     /**
      * Clear module cache
      */
-    public function clearCache(string $key = null): void
+    public function clearCache(?string $key = null): void
     {
         if ($key === null) {
             $this->cache = [];

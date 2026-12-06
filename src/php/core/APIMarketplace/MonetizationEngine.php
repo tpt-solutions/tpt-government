@@ -228,7 +228,7 @@ class MonetizationEngine
     /**
      * Generate invoice
      */
-    public function generateInvoice(string $developerId, string $period = null): array
+    public function generateInvoice(string $developerId, ?string $period = null): array
     {
         $period = $period ?? date('Y-m');
         $subscription = $this->getActiveSubscription($developerId);
@@ -358,7 +358,7 @@ class MonetizationEngine
     /**
      * Get usage statistics
      */
-    public function getUsageStats(string $developerId, string $period = null): array
+    public function getUsageStats(string $developerId, ?string $period = null): array
     {
         $period = $period ?? date('Y-m');
         $usageKey = $developerId . ':' . $period;

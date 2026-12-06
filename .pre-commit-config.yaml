@@ -1,0 +1,38 @@
+# Pre-commit hooks. Install once with:
+#   pip install pre-commit && pre-commit install
+# Run on everything with:
+#   pre-commit run --all-files
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: '\.(zip|lock)$'
+      - id: end-of-file-fixer
+        exclude: '\.(zip|lock)$'
+      - id: check-yaml
+        args: ["--allow-multiple-documents"]
+      - id: check-json
+        exclude: '(^|/)tsconfig.*\.json$'
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.4
+    hooks:
+      - id: gitleaks
+
+  - repo: local
+    hooks:
+      - id: php-lint
+        name: PHP syntax (php -l)
+        entry: php -l
+        language: system
+        types: [php]
+
+      - id: eslint
+        name: ESLint (public/js)
+        entry: npx eslint --quiet
+        language: system
+        files: ^public/js/.*\.js$

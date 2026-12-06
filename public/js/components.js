@@ -1059,5 +1059,3 @@ window.LazyComponentLoader.preloadComponents(['loading', 'modal']);
 
 // Export components
 window.Component = Component;
-window.ComponentRegistry = window.ComponentRegistry;
-window.ComponentRenderer = window.ComponentRenderer;

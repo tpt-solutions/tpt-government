@@ -358,7 +358,7 @@ abstract class ServiceModuleOptimized extends ServiceModule
     /**
      * Optimized module cache setter
      */
-    protected function setModuleCache(string $key, $value, int $ttl = null): void
+    protected function setModuleCache(string $key, $value, ?int $ttl = null): void
     {
         $ttl = $ttl ?? $this->moduleCacheTtl;
 
@@ -375,7 +375,7 @@ abstract class ServiceModuleOptimized extends ServiceModule
     /**
      * Clear module cache
      */
-    protected function clearModuleCache(string $key = null): void
+    protected function clearModuleCache(?string $key = null): void
     {
         if ($key === null) {
             if ($this->moduleCache) {

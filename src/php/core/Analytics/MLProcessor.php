@@ -356,7 +356,7 @@ class MLProcessor
     /**
      * Get training history
      */
-    public function getTrainingHistory(string $modelId = null, int $limit = 10): array
+    public function getTrainingHistory(?string $modelId = null, int $limit = 10): array
     {
         if ($modelId) {
             $history = array_filter($this->trainingHistory, fn($h) => $h['model_id'] === $modelId);

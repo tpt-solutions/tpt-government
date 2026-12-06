@@ -391,7 +391,7 @@ class Request
      * @param array $data Data to validate (defaults to POST)
      * @return array Array with 'valid' boolean and 'errors' array
      */
-    public function validate(array $rules, array $data = null): array
+    public function validate(array $rules, ?array $data = null): array
     {
         if ($data === null) {
             $data = $this->postAll();

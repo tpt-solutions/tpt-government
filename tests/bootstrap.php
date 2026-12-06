@@ -17,11 +17,20 @@ error_reporting(E_ALL);
 ini_set('display_errors', '1');
 ini_set('display_startup_errors', '1');
 
-// Include the autoloader
-require_once APP_ROOT . '/src/php/core/Autoloader.php';
+// Composer dependencies (PSR-4 TPT\ and TPT\Tests\ mappings), when installed
+if (is_file(APP_ROOT . '/vendor/autoload.php')) {
+    require_once APP_ROOT . '/vendor/autoload.php';
+}
 
-// Register the autoloader
-$autoloader = new TPT\Core\Autoloader();
+// Project autoloader: classes live under Core\ and src/php/. It is loaded once
+// here; the application entry point loads it the same way.
+if (!class_exists(\Core\Autoloader::class, false)) {
+    require_once APP_ROOT . '/src/php/core/Autoloader.php';
+}
+
+// Pass the base directory explicitly: the default argument uses SRC_PATH,
+// which only the web entry point defines.
+$autoloader = new \Core\Autoloader(APP_ROOT . '/src/php');
 $autoloader->register();
 
 // Set up test database if needed

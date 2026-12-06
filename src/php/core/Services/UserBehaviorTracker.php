@@ -30,7 +30,7 @@ class UserBehaviorTracker
     /**
      * Track user event
      */
-    public function trackEvent(string $eventType, array $eventData, int $userId = null): void
+    public function trackEvent(string $eventType, array $eventData, ?int $userId = null): void
     {
         $event = [
             'type' => $eventType,

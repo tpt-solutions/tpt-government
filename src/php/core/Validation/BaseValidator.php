@@ -57,7 +57,7 @@ abstract class BaseValidator
     /**
      * Validate data against rules
      */
-    public function validate(array $data = null, array $rules = null): bool
+    public function validate(?array $data = null, ?array $rules = null): bool
     {
         if ($data !== null) {
             $this->setData($data);
@@ -395,7 +395,7 @@ abstract class BaseValidator
     /**
      * Check if field has errors
      */
-    public function hasErrors(string $field = null): bool
+    public function hasErrors(?string $field = null): bool
     {
         if ($field === null) {
             return !empty($this->errors);

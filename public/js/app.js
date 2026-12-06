@@ -756,6 +756,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // Export for module use
+/* global module */
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = App;
 }

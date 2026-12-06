@@ -457,7 +457,7 @@ class ConfigurationManager
     /**
      * Get configuration backups
      */
-    public function getConfigurationBackups(string $section = null): array
+    public function getConfigurationBackups(?string $section = null): array
     {
         try {
             $sql = "SELECT id, section, environment, created_at, created_by
@@ -552,7 +552,7 @@ class ConfigurationManager
     /**
      * Get configuration schema
      */
-    public function getConfigurationSchema(string $section = null): array
+    public function getConfigurationSchema(?string $section = null): array
     {
         if ($section) {
             return $this->configSchemas[$section] ?? [];

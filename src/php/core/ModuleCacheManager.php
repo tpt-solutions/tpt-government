@@ -377,9 +377,9 @@ class ModuleCacheManager
             return null;
         }
 
-        $data = unserialize(file_get_contents($filePath), ['allowed_classes' => false]);
+        $data = $this->decodeEntry(file_get_contents($filePath));
 
-        if ($this->isExpired($data)) {
+        if ($data === null || $this->isExpired($data)) {
             unlink($filePath);
             return null;
         }
@@ -400,7 +400,7 @@ class ModuleCacheManager
             mkdir($dir, 0755, true);
         }
 
-        file_put_contents($filePath, serialize($data));
+        file_put_contents($filePath, $this->encodeEntry($data));
     }
 
     private function getFromDatabaseCache($cacheKey)
@@ -596,19 +596,44 @@ class ModuleCacheManager
     private function compressData($data)
     {
         if (!$this->cacheConfig['cache_compression']) {
-            return serialize($data);
+            return $this->encodeEntry($data);
         }
 
-        return gzcompress(serialize($data));
+        return gzcompress($this->encodeEntry($data));
     }
 
     private function uncompressData($data)
     {
         if (!$this->cacheConfig['cache_compression']) {
-            return unserialize($data, ['allowed_classes' => false]);
+            return $this->decodeEntry($data);
         }
 
-        return unserialize(gzuncompress($data), ['allowed_classes' => false]);
+        $inflated = gzuncompress($data);
+        return $inflated === false ? null : $this->decodeEntry($inflated);
+    }
+
+    /**
+     * JSON, not serialize(): unserialize() on cache data is an object-injection risk.
+     */
+    private function encodeEntry($data): string
+    {
+        return json_encode($data, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Returns null for missing, corrupt or non-array data.
+     */
+    private function decodeEntry($raw): mixed
+    {
+        if (!is_string($raw) || $raw === '') {
+            return null;
+        }
+
+        try {
+            return json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            return null;
+        }
     }
 
     private function cleanupMemoryCache()
