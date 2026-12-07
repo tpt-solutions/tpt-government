@@ -1,4 +1,6 @@
 <?php
+
+namespace Core;
 /**
  * TPT Government Platform - Payment Gateway System
  *

@@ -10,8 +10,8 @@ namespace Modules\TrafficParking;
 
 use Modules\ServiceModule;
 use Core\Database;
-use Core\WorkflowEngine;
-use Core\NotificationManager;
+use Core\Workflow\WorkflowManager;
+use Core\Logging\StructuredLogger;
 use Core\PaymentGateway;
 
 class TrafficParkingModule extends ServiceModule
@@ -417,6 +417,10 @@ class TrafficParkingModule extends ServiceModule
     public function __construct(array $config = [])
     {
         parent::__construct($config);
+
+        // violationCodes and the fee tables are filled by initializeModule(), which the base
+        // class runs lazily. createTrafficTicket() reads them directly, so run it now.
+        $this->ensureInitialized();
     }
 
     /**
@@ -1239,9 +1243,8 @@ class TrafficParkingModule extends ServiceModule
     private function startTicketWorkflow(string $ticketNumber, string $type): bool
     {
         try {
-            $workflowEngine = new WorkflowEngine();
-            $workflowType = $type === 'traffic' ? 'traffic_ticket_process' : 'parking_violation_process';
-            return $workflowEngine->startWorkflow($workflowType, $ticketNumber);
+            // Traffic tickets and parking violations share the 'traffic_ticket' definition.
+            return $this->workflowManager()->initializeWorkflow('traffic_ticket', $ticketNumber);
         } catch (\Exception $e) {
             error_log("Error starting ticket workflow: " . $e->getMessage());
             return false;
@@ -1254,8 +1257,7 @@ class TrafficParkingModule extends ServiceModule
     private function advanceWorkflow(string $ticketNumber, string $step): bool
     {
         try {
-            $workflowEngine = new WorkflowEngine();
-            return $workflowEngine->advanceWorkflow($ticketNumber, $step);
+            return $this->workflowManager()->transition('traffic_ticket', $ticketNumber, $step);
         } catch (\Exception $e) {
             error_log("Error advancing workflow: " . $e->getMessage());
             return false;
@@ -1263,17 +1265,24 @@ class TrafficParkingModule extends ServiceModule
     }
 
     /**
-     * Send notification
+     * Workflow state for tickets (Core\Workflow\WorkflowManager).
+     */
+    private function workflowManager(): WorkflowManager
+    {
+        return new WorkflowManager(Database::getInstance(), new StructuredLogger());
+    }
+
+    /**
+     * Send notification.
+     *
+     * Notifications are a side effect and must not undo the ticket action. Core\NotificationManager
+     * is not wired in (it needs an HTTP client and uses PostgreSQL-only SQL), so this logs and
+     * returns false. See todo.md, Traffic and Parking.
      */
     private function sendNotification(string $type, ?int $userId, array $data): bool
     {
-        try {
-            $notificationManager = new NotificationManager();
-            return $notificationManager->sendNotification($type, $userId, $data);
-        } catch (\Exception $e) {
-            error_log("Error sending notification: " . $e->getMessage());
-            return false;
-        }
+        error_log("Traffic and parking notification '{$type}' for user " . ($userId ?? 'none') . ' not sent: notification service not wired');
+        return false;
     }
 
     /**
@@ -1610,6 +1619,7 @@ class TrafficParkingModule extends ServiceModule
             $trafficStats = $db->selectOne("
                 SELECT
                     COUNT(*) as total_tickets,
+                    COUNT(CASE WHEN status = 'paid' THEN 1 END) as paid_count,
                     SUM(CASE WHEN status = 'paid' THEN fine_amount ELSE 0 END) as paid_amount,
                     COUNT(CASE WHEN status = 'appealed' THEN 1 END) as appealed_tickets,
                     COUNT(CASE WHEN status = 'court_pending' THEN 1 END) as court_pending
@@ -1620,6 +1630,7 @@ class TrafficParkingModule extends ServiceModule
             $parkingStats = $db->selectOne("
                 SELECT
                     COUNT(*) as total_violations,
+                    COUNT(CASE WHEN status = 'paid' THEN 1 END) as paid_count,
                     SUM(CASE WHEN status = 'paid' THEN fine_amount ELSE 0 END) as paid_amount,
                     COUNT(CASE WHEN status = 'appealed' THEN 1 END) as appealed_violations
                 FROM parking_violations
@@ -1637,8 +1648,8 @@ class TrafficParkingModule extends ServiceModule
             return [
                 'total_traffic_tickets' => $trafficStats['total_tickets'] ?? 0,
                 'total_parking_violations' => $parkingStats['total_violations'] ?? 0,
-                'total_revenue' => ($trafficStats['paid_amount'] ?? 0) + ($parkingStats['paid_amount'] ?? 0),
-                'paid_tickets' => ($trafficStats['paid_amount'] ?? 0) + ($parkingStats['paid_amount'] ?? 0),
+                'total_revenue' => (float) ($trafficStats['paid_amount'] ?? 0) + (float) ($parkingStats['paid_amount'] ?? 0),
+                'paid_tickets' => (int) ($trafficStats['paid_count'] ?? 0) + (int) ($parkingStats['paid_count'] ?? 0),
                 'pending_appeals' => ($trafficStats['appealed_tickets'] ?? 0) + ($parkingStats['appealed_violations'] ?? 0),
                 'court_pending' => $trafficStats['court_pending'] ?? 0,
                 'appeal_success_rate' => $appealStats['total_appeals'] > 0 ?

@@ -84,6 +84,26 @@ class WorkflowManager
                     'cancelled' => ['notifyAffectedParties', 'rescheduleIfPossible']
                 ]
             ],
+            // Traffic tickets and parking violations share one lifecycle. The first state is
+            // where initializeWorkflow() starts it.
+            'traffic_ticket' => [
+                'states' => [
+                    'issued' => ['label' => 'Issued', 'color' => 'blue'],
+                    'paid' => ['label' => 'Paid', 'color' => 'green'],
+                    'appealed' => ['label' => 'Appealed', 'color' => 'yellow'],
+                    'appeal_approved' => ['label' => 'Appeal Approved', 'color' => 'green'],
+                    'appeal_denied' => ['label' => 'Appeal Denied', 'color' => 'red']
+                ],
+                'transitions' => [
+                    'issued' => ['paid', 'appealed'],
+                    'appealed' => ['appeal_approved', 'appeal_denied'],
+                    'paid' => [],
+                    'appeal_approved' => [],
+                    'appeal_denied' => ['paid']
+                ],
+                'guards' => [],
+                'actions' => []
+            ],
             'certificate' => [
                 'states' => [
                     'pending' => ['label' => 'Pending', 'color' => 'yellow'],
