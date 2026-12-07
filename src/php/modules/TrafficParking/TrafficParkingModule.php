@@ -1080,7 +1080,7 @@ class TrafficParkingModule extends ServiceModule
                 $ticket['notes']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving traffic ticket: " . $e->getMessage());
             return false;
@@ -1118,7 +1118,7 @@ class TrafficParkingModule extends ServiceModule
                 $violation['notes']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving parking violation: " . $e->getMessage());
             return false;
@@ -1139,7 +1139,7 @@ class TrafficParkingModule extends ServiceModule
                 $sql = "SELECT * FROM parking_violations WHERE violation_number = ?";
             }
 
-            $result = $db->fetch($sql, [$ticketNumber]);
+            $result = $db->selectOne($sql, [$ticketNumber]);
 
             if ($result) {
                 if ($type === 'traffic') {
@@ -1170,7 +1170,7 @@ class TrafficParkingModule extends ServiceModule
                 $sql = "UPDATE parking_violations SET status = ? WHERE violation_number = ?";
             }
 
-            return $db->execute($sql, [$status, $ticketNumber]);
+            return $db->query($sql, [$status, $ticketNumber]);
         } catch (\Exception $e) {
             error_log("Error updating ticket status: " . $e->getMessage());
             return false;
@@ -1191,7 +1191,7 @@ class TrafficParkingModule extends ServiceModule
                 $sql = "UPDATE parking_violations SET payment_date = ? WHERE violation_number = ?";
             }
 
-            return $db->execute($sql, [$date, $ticketNumber]);
+            return $db->query($sql, [$date, $ticketNumber]);
         } catch (\Exception $e) {
             error_log("Error updating ticket payment date: " . $e->getMessage());
             return false;
@@ -1207,7 +1207,7 @@ class TrafficParkingModule extends ServiceModule
             $db = Database::getInstance();
 
             // First, try to find existing record
-            $existingRecord = $db->fetch("SELECT * FROM driver_license_points WHERE license_number = ?", [$licensePlate]);
+            $existingRecord = $db->selectOne("SELECT * FROM driver_license_points WHERE license_number = ?", [$licensePlate]);
 
             if ($existingRecord) {
                 // Update existing record
@@ -1221,11 +1221,11 @@ class TrafficParkingModule extends ServiceModule
                     $params = [$newTotal, date('Y-m-d H:i:s'), date('Y-m-d'), $licensePlate];
                 }
 
-                return $db->execute($sql, $params);
+                return $db->query($sql, $params);
             } else {
                 // Create new record
                 $sql = "INSERT INTO driver_license_points (license_number, total_points, last_violation_date) VALUES (?, ?, ?)";
-                return $db->execute($sql, [$licensePlate, $points, date('Y-m-d H:i:s')]);
+                return $db->query($sql, [$licensePlate, $points, date('Y-m-d H:i:s')]);
             }
         } catch (\Exception $e) {
             error_log("Error updating driver points: " . $e->getMessage());
@@ -1300,7 +1300,7 @@ class TrafficParkingModule extends ServiceModule
                 $appeal['status']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving ticket appeal: " . $e->getMessage());
             return false;
@@ -1316,7 +1316,7 @@ class TrafficParkingModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "SELECT * FROM ticket_appeals WHERE id = ?";
-            $result = $db->fetch($sql, [$appealId]);
+            $result = $db->selectOne($sql, [$appealId]);
 
             if ($result) {
                 $result['appeal_evidence'] = json_decode($result['appeal_evidence'], true);
@@ -1346,7 +1346,7 @@ class TrafficParkingModule extends ServiceModule
                 $appealId
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error updating appeal decision: " . $e->getMessage());
             return false;
@@ -1362,7 +1362,7 @@ class TrafficParkingModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "SELECT * FROM driver_license_points WHERE license_number = ?";
-            return $db->fetch($sql, [$licenseNumber]);
+            return $db->selectOne($sql, [$licenseNumber]);
         } catch (\Exception $e) {
             error_log("Error getting driver points record: " . $e->getMessage());
             return null;
@@ -1378,12 +1378,12 @@ class TrafficParkingModule extends ServiceModule
             $db = Database::getInstance();
 
             // Get traffic tickets pending court action
-            $trafficTickets = $db->fetchAll(
+            $trafficTickets = $db->select(
                 "SELECT ticket_number, 'traffic' as ticket_type FROM traffic_tickets WHERE status = 'court_pending'"
             );
 
             // Get parking violations pending court action
-            $parkingViolations = $db->fetchAll(
+            $parkingViolations = $db->select(
                 "SELECT violation_number as ticket_number, 'parking' as ticket_type FROM parking_violations WHERE status = 'court_pending'"
             );
 
@@ -1421,7 +1421,7 @@ class TrafficParkingModule extends ServiceModule
             $db = Database::getInstance();
 
             // Check if record exists
-            $existing = $db->fetch("SELECT id FROM court_integrations WHERE ticket_number = ?", [$ticketNumber]);
+            $existing = $db->selectOne("SELECT id FROM court_integrations WHERE ticket_number = ?", [$ticketNumber]);
 
             if ($existing) {
                 // Update existing
@@ -1452,7 +1452,7 @@ class TrafficParkingModule extends ServiceModule
                 ];
             }
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error updating court integration: " . $e->getMessage());
             return false;
@@ -1487,7 +1487,7 @@ class TrafficParkingModule extends ServiceModule
 
             $sql .= " ORDER BY created_at DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -1564,7 +1564,7 @@ class TrafficParkingModule extends ServiceModule
 
             $sql .= " ORDER BY created_at DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -1607,7 +1607,7 @@ class TrafficParkingModule extends ServiceModule
             $db = Database::getInstance();
 
             // Get traffic ticket statistics
-            $trafficStats = $db->fetch("
+            $trafficStats = $db->selectOne("
                 SELECT
                     COUNT(*) as total_tickets,
                     SUM(CASE WHEN status = 'paid' THEN fine_amount ELSE 0 END) as paid_amount,
@@ -1617,7 +1617,7 @@ class TrafficParkingModule extends ServiceModule
             ");
 
             // Get parking violation statistics
-            $parkingStats = $db->fetch("
+            $parkingStats = $db->selectOne("
                 SELECT
                     COUNT(*) as total_violations,
                     SUM(CASE WHEN status = 'paid' THEN fine_amount ELSE 0 END) as paid_amount,
@@ -1626,7 +1626,7 @@ class TrafficParkingModule extends ServiceModule
             ");
 
             // Get appeal statistics
-            $appealStats = $db->fetch("
+            $appealStats = $db->selectOne("
                 SELECT
                     COUNT(*) as total_appeals,
                     COUNT(CASE WHEN status = 'approved' THEN 1 END) as approved_appeals,

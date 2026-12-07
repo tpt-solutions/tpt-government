@@ -554,7 +554,7 @@ class OAuthManager
                 return;
             }
 
-            $this->database->execute("
+            $this->database->query("
                 INSERT INTO oauth_tokens (
                     user_id, access_token, refresh_token, id_token,
                     token_type, expires_at, scope, created_at
@@ -604,7 +604,7 @@ class OAuthManager
         try {
             $userId = $_SESSION['user_id'] ?? null;
             if ($userId) {
-                $this->database->execute("DELETE FROM oauth_tokens WHERE user_id = ?", [$userId]);
+                $this->database->query("DELETE FROM oauth_tokens WHERE user_id = ?", [$userId]);
             }
         } catch (\Exception $e) {
             error_log('Failed to remove stored OAuth tokens: ' . $e->getMessage());
@@ -639,7 +639,7 @@ class OAuthManager
         try {
             $userId = $_SESSION['user_id'] ?? null;
             if ($userId) {
-                $this->database->execute("
+                $this->database->query("
                     UPDATE oauth_tokens
                     SET refresh_token = ?, rotated_at = NOW()
                     WHERE user_id = ? AND refresh_token = ?
@@ -736,7 +736,7 @@ class OAuthManager
 
             // Find and logout user
             $userId = $payload['sub'];
-            $this->database->execute("DELETE FROM oauth_tokens WHERE user_id = ?", [$userId]);
+            $this->database->query("DELETE FROM oauth_tokens WHERE user_id = ?", [$userId]);
 
             return true;
         } catch (\Exception $e) {

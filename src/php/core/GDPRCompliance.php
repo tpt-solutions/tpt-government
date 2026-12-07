@@ -54,7 +54,7 @@ class GDPRCompliance
     public function recordDataProcessing(int $userId, string $purpose, string $dataCategories, string $processingType, array $metadata = []): bool
     {
         try {
-            $stmt = $this->database->prepare("
+            $stmt = $this->database->getPdo()->prepare("
                 INSERT INTO gdpr_data_processing (
                     user_id, purpose, data_categories, processing_type,
                     legal_basis, metadata, created_at
@@ -168,7 +168,7 @@ class GDPRCompliance
             ];
 
             // Store export record
-            $stmt = $this->database->prepare("
+            $stmt = $this->database->getPdo()->prepare("
                 INSERT INTO gdpr_data_exports (
                     user_id, export_data, export_date, status
                 ) VALUES (?, ?, NOW(), 'completed')
@@ -214,7 +214,7 @@ class GDPRCompliance
             }
 
             // Record erasure request
-            $stmt = $this->database->prepare("
+            $stmt = $this->database->getPdo()->prepare("
                 INSERT INTO gdpr_erasure_requests (
                     user_id, user_email, reason, status, requested_at
                 ) VALUES (?, ?, ?, 'pending', NOW())
@@ -226,7 +226,7 @@ class GDPRCompliance
             $this->anonymizeUserData($userId);
 
             // Mark erasure as completed
-            $stmt = $this->database->prepare("
+            $stmt = $this->database->getPdo()->prepare("
                 UPDATE gdpr_erasure_requests
                 SET status = 'completed', completed_at = NOW()
                 WHERE id = ?
@@ -258,7 +258,7 @@ class GDPRCompliance
     private function anonymizeUserData(int $userId): void
     {
         // Anonymize personal data
-        $this->database->execute("
+        $this->database->query("
             UPDATE users SET
                 first_name = CONCAT('User_', id),
                 last_name = CONCAT('Deleted_', id),
@@ -273,7 +273,7 @@ class GDPRCompliance
         ", [$userId]);
 
         // Anonymize audit logs
-        $this->database->execute("
+        $this->database->query("
             UPDATE audit_logs SET
                 old_values = NULL,
                 new_values = NULL,
@@ -283,13 +283,13 @@ class GDPRCompliance
         ", [$userId]);
 
         // Remove sensitive notifications
-        $this->database->execute("
+        $this->database->query("
             DELETE FROM notifications
             WHERE user_id = ? AND type IN ('personal', 'sensitive')
         ", [$userId]);
 
         // Anonymize webhook data
-        $this->database->execute("
+        $this->database->query("
             UPDATE webhooks SET
                 secret = 'anonymized'
             WHERE created_by = ?
@@ -308,7 +308,7 @@ class GDPRCompliance
     public function manageConsent(int $userId, string $consentType, bool $granted, string $consentText): bool
     {
         try {
-            $stmt = $this->database->prepare("
+            $stmt = $this->database->getPdo()->prepare("
                 INSERT INTO gdpr_consents (
                     user_id, consent_type, granted, consent_date,
                     expiry_date, consent_text, ip_address
@@ -381,7 +381,7 @@ class GDPRCompliance
             $this->database->beginTransaction();
 
             // Record rectification request
-            $stmt = $this->database->prepare("
+            $stmt = $this->database->getPdo()->prepare("
                 INSERT INTO gdpr_rectification_requests (
                     user_id, requested_changes, status, requested_at
                 ) VALUES (?, ?, 'pending', NOW())
@@ -403,14 +403,14 @@ class GDPRCompliance
 
             if (!empty($updateFields)) {
                 $updateValues[] = $userId;
-                $this->database->execute("
+                $this->database->query("
                     UPDATE users SET " . implode(', ', $updateFields) . ", updated_at = NOW()
                     WHERE id = ?
                 ", $updateValues);
             }
 
             // Mark as completed
-            $stmt = $this->database->prepare("
+            $stmt = $this->database->getPdo()->prepare("
                 UPDATE gdpr_rectification_requests
                 SET status = 'completed', completed_at = NOW()
                 WHERE user_id = ? AND status = 'pending'
@@ -443,7 +443,7 @@ class GDPRCompliance
     public function handleProcessingRestriction(int $userId, bool $restrict, string $reason): array
     {
         try {
-            $stmt = $this->database->prepare("
+            $stmt = $this->database->getPdo()->prepare("
                 INSERT INTO gdpr_processing_restrictions (
                     user_id, restriction_type, reason, status, created_at
                 ) VALUES (?, 'general', ?, 'active', NOW())
@@ -456,7 +456,7 @@ class GDPRCompliance
             $stmt->execute([$userId, $reason]);
 
             // Update user processing restriction status
-            $this->database->execute("
+            $this->database->query("
                 UPDATE users SET
                     processing_restricted = ?,
                     updated_at = NOW()

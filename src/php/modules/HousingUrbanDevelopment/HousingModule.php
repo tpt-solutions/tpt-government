@@ -876,7 +876,7 @@ class HousingModule extends ServiceModule
             $params[] = $limit;
             $params[] = $offset;
 
-            $applications = $db->fetchAll($sql, $params);
+            $applications = $db->select($sql, $params);
 
             // Decode JSON fields and enrich data
             foreach ($applications as &$application) {
@@ -930,7 +930,7 @@ class HousingModule extends ServiceModule
                 $params[] = $filters['date_to'];
             }
 
-            $result = $db->fetch($sql, $params);
+            $result = $db->selectOne($sql, $params);
 
             // Calculate additional metrics
             $result['approval_rate'] = $result['total_applications'] > 0

@@ -104,7 +104,7 @@ class BuildingComplianceRepository extends BaseRepository
                 ORDER BY due_date ASC, priority DESC";
 
         try {
-            $results = $this->db->fetchAll($sql, [$today]);
+            $results = $this->db->select($sql, [$today]);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -132,7 +132,7 @@ class BuildingComplianceRepository extends BaseRepository
                 ORDER BY due_date ASC, priority DESC";
 
         try {
-            $results = $this->db->fetchAll($sql, [$today, $dueDate]);
+            $results = $this->db->select($sql, [$today, $dueDate]);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -225,7 +225,7 @@ class BuildingComplianceRepository extends BaseRepository
                     GROUP BY status, requirement_type, priority, category
                     ORDER BY status, requirement_type";
 
-            $results = $this->db->fetchAll($sql);
+            $results = $this->db->select($sql);
 
             $stats = [
                 'total_requirements' => 0,
@@ -286,7 +286,7 @@ class BuildingComplianceRepository extends BaseRepository
                 ORDER BY priority DESC, due_date ASC";
 
         try {
-            $results = $this->db->fetchAll($sql, [$applicationId]);
+            $results = $this->db->select($sql, [$applicationId]);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -313,7 +313,7 @@ class BuildingComplianceRepository extends BaseRepository
                 GROUP BY status";
 
         try {
-            $results = $this->db->fetchAll($sql, [$applicationId]);
+            $results = $this->db->select($sql, [$applicationId]);
 
             $completion = [
                 'total' => 0,
@@ -383,7 +383,7 @@ class BuildingComplianceRepository extends BaseRepository
         }
 
         try {
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -457,7 +457,7 @@ class BuildingComplianceRepository extends BaseRepository
                 AND status IN ('pending', 'in_progress')";
 
         try {
-            $result = $this->db->fetch($sql, [$applicationId]);
+            $result = $this->db->selectOne($sql, [$applicationId]);
             return $result && (int)$result['pending_count'] === 0;
         } catch (\Exception $e) {
             error_log("Error checking application compliance status for {$applicationId}: " . $e->getMessage());

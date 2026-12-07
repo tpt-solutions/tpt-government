@@ -165,7 +165,7 @@ class MultiFactorAuth
             $expiresAt = date('Y-m-d H:i:s', time() + $this->config['otp_expiry']);
 
             // Store OTP
-            $this->database->execute("
+            $this->database->query("
                 INSERT INTO mfa_otps (user_id, otp_code, method, expires_at, created_at)
                 VALUES (?, ?, ?, ?, NOW())
                 ON DUPLICATE KEY UPDATE
@@ -204,7 +204,7 @@ class MultiFactorAuth
     public function verifyOtp(int $userId, string $otp, string $method = 'email'): array
     {
         try {
-            $storedOtp = $this->database->fetch("
+            $storedOtp = $this->database->selectOne("
                 SELECT otp_code, expires_at, used
                 FROM mfa_otps
                 WHERE user_id = ? AND method = ? AND used = 0
@@ -225,7 +225,7 @@ class MultiFactorAuth
             }
 
             // Mark OTP as used
-            $this->database->execute("
+            $this->database->query("
                 UPDATE mfa_otps SET used = 1, used_at = NOW()
                 WHERE user_id = ? AND method = ?
             ", [$userId, $method]);
@@ -259,7 +259,7 @@ class MultiFactorAuth
             $qrUri = "otpauth://totp/{$issuer}:{$accountName}?secret={$secret}&issuer={$issuer}";
 
             // Store secret temporarily (will be confirmed later)
-            $this->database->execute("
+            $this->database->query("
                 INSERT INTO mfa_totp_setup (user_id, secret, qr_uri, created_at)
                 VALUES (?, ?, ?, NOW())
                 ON DUPLICATE KEY UPDATE
@@ -291,7 +291,7 @@ class MultiFactorAuth
     public function verifyTotpSetup(int $userId, string $code): array
     {
         try {
-            $setup = $this->database->fetch("
+            $setup = $this->database->selectOne("
                 SELECT secret FROM mfa_totp_setup WHERE user_id = ?
             ", [$userId]);
 
@@ -305,7 +305,7 @@ class MultiFactorAuth
             }
 
             // Enable TOTP for user
-            $this->database->execute("
+            $this->database->query("
                 INSERT INTO mfa_methods (user_id, method, secret, enabled, created_at)
                 VALUES (?, 'totp', ?, 1, NOW())
                 ON DUPLICATE KEY UPDATE
@@ -315,7 +315,7 @@ class MultiFactorAuth
             ", [$userId, $this->encryption->encrypt($secret)]);
 
             // Remove setup record
-            $this->database->execute("DELETE FROM mfa_totp_setup WHERE user_id = ?", [$userId]);
+            $this->database->query("DELETE FROM mfa_totp_setup WHERE user_id = ?", [$userId]);
 
             return ['success' => true, 'method' => 'totp'];
 
@@ -366,7 +366,7 @@ class MultiFactorAuth
             ];
 
             // Store challenge for verification
-            $this->database->execute("
+            $this->database->query("
                 INSERT INTO mfa_webauthn_challenges (user_id, challenge, user_handle, created_at)
                 VALUES (?, ?, ?, NOW())
             ", [$userId, $challenge, $userId]);
@@ -392,7 +392,7 @@ class MultiFactorAuth
     {
         try {
             // Verify the credential (simplified - in production use a proper WebAuthn library)
-            $challenge = $this->database->fetch("
+            $challenge = $this->database->selectOne("
                 SELECT challenge FROM mfa_webauthn_challenges WHERE user_id = ?
             ", [$userId]);
 
@@ -401,7 +401,7 @@ class MultiFactorAuth
             }
 
             // Store the credential
-            $this->database->execute("
+            $this->database->query("
                 INSERT INTO mfa_webauthn_credentials (
                     user_id, credential_id, public_key, sign_count, created_at
                 ) VALUES (?, ?, ?, 0, NOW())
@@ -413,14 +413,14 @@ class MultiFactorAuth
             ]);
 
             // Enable WebAuthn method
-            $this->database->execute("
+            $this->database->query("
                 INSERT INTO mfa_methods (user_id, method, enabled, created_at)
                 VALUES (?, 'webauthn', 1, NOW())
                 ON DUPLICATE KEY UPDATE enabled = 1, updated_at = NOW()
             ", [$userId]);
 
             // Remove challenge
-            $this->database->execute("DELETE FROM mfa_webauthn_challenges WHERE user_id = ?", [$userId]);
+            $this->database->query("DELETE FROM mfa_webauthn_challenges WHERE user_id = ?", [$userId]);
 
             return ['success' => true, 'method' => 'webauthn'];
 
@@ -448,7 +448,7 @@ class MultiFactorAuth
 
             // Store hashed codes
             foreach ($hashedCodes as $hashedCode) {
-                $this->database->execute("
+                $this->database->query("
                     INSERT INTO mfa_recovery_codes (user_id, code_hash, created_at)
                     VALUES (?, ?, NOW())
                 ", [$userId, $hashedCode]);
@@ -479,7 +479,7 @@ class MultiFactorAuth
             $expiresAt = date('Y-m-d H:i:s', time() + $this->config['magic_link_expiry']);
 
             // Store magic link token
-            $this->database->execute("
+            $this->database->query("
                 INSERT INTO mfa_magic_links (user_id, token, expires_at, created_at)
                 VALUES (?, ?, ?, NOW())
             ", [$user['id'], $this->encryption->hash($token), $expiresAt]);
@@ -508,7 +508,7 @@ class MultiFactorAuth
     public function verifyMagicLink(string $token): array
     {
         try {
-            $magicLink = $this->database->fetch("
+            $magicLink = $this->database->selectOne("
                 SELECT user_id, expires_at, used
                 FROM mfa_magic_links
                 WHERE token = ? AND used = 0
@@ -523,7 +523,7 @@ class MultiFactorAuth
             }
 
             // Mark as used
-            $this->database->execute("
+            $this->database->query("
                 UPDATE mfa_magic_links SET used = 1, used_at = NOW()
                 WHERE token = ?
             ", [$this->encryption->hash($token)]);
@@ -545,7 +545,7 @@ class MultiFactorAuth
     public function getUserMfaMethods(int $userId): array
     {
         try {
-            $methods = $this->database->fetchAll("
+            $methods = $this->database->select("
                 SELECT method, enabled, created_at, last_used_at
                 FROM mfa_methods
                 WHERE user_id = ? AND enabled = 1
@@ -569,7 +569,7 @@ class MultiFactorAuth
     public function disableMfaMethod(int $userId, string $method): array
     {
         try {
-            $this->database->execute("
+            $this->database->query("
                 UPDATE mfa_methods SET enabled = 0, updated_at = NOW()
                 WHERE user_id = ? AND method = ?
             ", [$userId, $method]);
@@ -589,7 +589,7 @@ class MultiFactorAuth
     public function getMfaStats(): array
     {
         try {
-            $stats = $this->database->fetchAll("
+            $stats = $this->database->select("
                 SELECT
                     method,
                     COUNT(*) as total_users,
@@ -612,7 +612,7 @@ class MultiFactorAuth
 
     private function findUser(string $identifier): ?array
     {
-        return $this->database->fetch("
+        return $this->database->selectOne("
             SELECT id, email, password_hash, name, phone, status
             FROM users
             WHERE (email = ? OR username = ?) AND status = 'active'
@@ -621,7 +621,7 @@ class MultiFactorAuth
 
     private function getUser(int $userId): ?array
     {
-        return $this->database->fetch("SELECT * FROM users WHERE id = ?", [$userId]);
+        return $this->database->selectOne("SELECT * FROM users WHERE id = ?", [$userId]);
     }
 
     private function verifyPassword(string $password, string $hash): bool
@@ -631,7 +631,7 @@ class MultiFactorAuth
 
     private function isAccountLocked(int $userId): bool
     {
-        $attempts = $this->database->fetch("
+        $attempts = $this->database->selectOne("
             SELECT COUNT(*) as failed_count, MAX(created_at) as last_attempt
             FROM mfa_login_attempts
             WHERE user_id = ? AND success = 0
@@ -643,7 +643,7 @@ class MultiFactorAuth
 
     private function recordFailedAttempt(int $userId): void
     {
-        $this->database->execute("
+        $this->database->query("
             INSERT INTO mfa_login_attempts (user_id, success, ip_address, user_agent, created_at)
             VALUES (?, 0, ?, ?, NOW())
         ", [$userId, $_SERVER['REMOTE_ADDR'] ?? '', $_SERVER['HTTP_USER_AGENT'] ?? '']);
@@ -656,7 +656,7 @@ class MultiFactorAuth
             return 'enhanced';
         }
 
-        $methods = $this->database->fetch("
+        $methods = $this->database->selectOne("
             SELECT COUNT(*) as method_count FROM mfa_methods
             WHERE user_id = ? AND enabled = 1
         ", [$userId]);
@@ -710,7 +710,7 @@ class MultiFactorAuth
     private function completeAuthentication(array $user, array $factorsUsed = []): array
     {
         // Record successful login
-        $this->database->execute("
+        $this->database->query("
             INSERT INTO mfa_login_attempts (user_id, success, ip_address, user_agent, factors_used, created_at)
             VALUES (?, 1, ?, ?, ?, NOW())
         ", [
@@ -721,7 +721,7 @@ class MultiFactorAuth
         ]);
 
         // Update last login
-        $this->database->execute("
+        $this->database->query("
             UPDATE users SET last_login_at = NOW(), login_count = login_count + 1
             WHERE id = ?
         ", [$user['id']]);
@@ -774,7 +774,7 @@ class MultiFactorAuth
 
     private function verifyTotpCodeForUser(int $userId, string $code): array
     {
-        $method = $this->database->fetch("
+        $method = $this->database->selectOne("
             SELECT secret FROM mfa_methods WHERE user_id = ? AND method = 'totp' AND enabled = 1
         ", [$userId]);
 
@@ -793,7 +793,7 @@ class MultiFactorAuth
     private function verifyRecoveryCode(int $userId, string $code): array
     {
         $hashedCode = $this->encryption->hash($code);
-        $recoveryCode = $this->database->fetch("
+        $recoveryCode = $this->database->selectOne("
             SELECT id FROM mfa_recovery_codes
             WHERE user_id = ? AND code_hash = ? AND used = 0
         ", [$userId, $hashedCode]);
@@ -803,7 +803,7 @@ class MultiFactorAuth
         }
 
         // Mark as used
-        $this->database->execute("
+        $this->database->query("
             UPDATE mfa_recovery_codes SET used = 1, used_at = NOW()
             WHERE id = ?
         ", [$recoveryCode['id']]);

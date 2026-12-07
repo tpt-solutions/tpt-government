@@ -86,7 +86,7 @@ class BuildingFeeRepository extends BaseRepository
                 ORDER BY due_date ASC";
 
         try {
-            $results = $this->db->fetchAll($sql, [$today]);
+            $results = $this->db->select($sql, [$today]);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -114,7 +114,7 @@ class BuildingFeeRepository extends BaseRepository
                 ORDER BY due_date ASC";
 
         try {
-            $results = $this->db->fetchAll($sql, [$today, $dueDate]);
+            $results = $this->db->select($sql, [$today, $dueDate]);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -189,7 +189,7 @@ class BuildingFeeRepository extends BaseRepository
                     GROUP BY status, fee_type
                     ORDER BY status, fee_type";
 
-            $results = $this->db->fetchAll($sql);
+            $results = $this->db->select($sql);
 
             $stats = [
                 'total_fees' => 0,
@@ -271,7 +271,7 @@ class BuildingFeeRepository extends BaseRepository
                 ORDER BY payment_date";
 
         try {
-            $results = $this->db->fetchAll($sql, [$startDate, $endDate]);
+            $results = $this->db->select($sql, [$startDate, $endDate]);
 
             $summary = [
                 'total_payments' => 0,
@@ -307,7 +307,7 @@ class BuildingFeeRepository extends BaseRepository
                 ORDER BY due_date ASC";
 
         try {
-            $results = $this->db->fetchAll($sql, [$applicationId]);
+            $results = $this->db->select($sql, [$applicationId]);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -331,7 +331,7 @@ class BuildingFeeRepository extends BaseRepository
                 AND status = 'pending'";
 
         try {
-            $result = $this->db->fetch($sql, [$applicationId]);
+            $result = $this->db->selectOne($sql, [$applicationId]);
             return $result ? (float)$result['total'] : 0.0;
         } catch (\Exception $e) {
             error_log("Error calculating total outstanding amount for application {$applicationId}: " . $e->getMessage());
@@ -364,7 +364,7 @@ class BuildingFeeRepository extends BaseRepository
         }
 
         try {
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -415,7 +415,7 @@ class BuildingFeeRepository extends BaseRepository
         }
 
         try {
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -456,7 +456,7 @@ class BuildingFeeRepository extends BaseRepository
         }
 
         try {
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Cast attributes for each result
             foreach ($results as &$result) {

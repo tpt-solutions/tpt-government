@@ -635,7 +635,7 @@ class AmbulanceModule extends ServiceModule
             $params[] = $limit;
             $params[] = $offset;
 
-            $calls = $db->fetchAll($sql, $params);
+            $calls = $db->select($sql, $params);
 
             // Decode JSON fields and enrich data
             foreach ($calls as &$call) {
@@ -694,7 +694,7 @@ class AmbulanceModule extends ServiceModule
 
             $sql .= " ORDER BY unit_id ASC";
 
-            $units = $db->fetchAll($sql, $params);
+            $units = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($units as &$unit) {
@@ -745,7 +745,7 @@ class AmbulanceModule extends ServiceModule
 
             $sql .= " ORDER BY last_name ASC";
 
-            $paramedics = $db->fetchAll($sql, $params);
+            $paramedics = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($paramedics as &$paramedic) {
@@ -808,7 +808,7 @@ class AmbulanceModule extends ServiceModule
                 $params[] = $filters['station_id'];
             }
 
-            $result = $db->fetch($sql, $params);
+            $result = $db->selectOne($sql, $params);
 
             // Calculate additional metrics
             $result['completion_rate'] = $result['total_calls'] > 0

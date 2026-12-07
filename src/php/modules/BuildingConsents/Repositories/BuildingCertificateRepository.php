@@ -92,7 +92,7 @@ class BuildingCertificateRepository extends BaseRepository
         }
 
         try {
-            $results = $this->db->fetchAll($sql, [$today]);
+            $results = $this->db->select($sql, [$today]);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -120,7 +120,7 @@ class BuildingCertificateRepository extends BaseRepository
                 ORDER BY expiry_date ASC";
 
         try {
-            $results = $this->db->fetchAll($sql, [$today, $expiryDate]);
+            $results = $this->db->select($sql, [$today, $expiryDate]);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -147,7 +147,7 @@ class BuildingCertificateRepository extends BaseRepository
                 ORDER BY expiry_date DESC";
 
         try {
-            $results = $this->db->fetchAll($sql, [$today]);
+            $results = $this->db->select($sql, [$today]);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -223,7 +223,7 @@ class BuildingCertificateRepository extends BaseRepository
                     GROUP BY status, certificate_type
                     ORDER BY status, certificate_type";
 
-            $results = $this->db->fetchAll($sql);
+            $results = $this->db->select($sql);
 
             $stats = [
                 'total_certificates' => 0,
@@ -288,7 +288,7 @@ class BuildingCertificateRepository extends BaseRepository
         }
 
         try {
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -327,7 +327,7 @@ class BuildingCertificateRepository extends BaseRepository
         }
 
         try {
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -418,7 +418,7 @@ class BuildingCertificateRepository extends BaseRepository
         }
 
         try {
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Cast attributes for each result
             foreach ($results as &$result) {

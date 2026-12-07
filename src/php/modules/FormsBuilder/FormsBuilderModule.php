@@ -603,7 +603,7 @@ class FormsBuilderModule extends ServiceModule
 
             $sql .= " ORDER BY created_at DESC";
 
-            $forms = $db->fetchAll($sql, $params);
+            $forms = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($forms as &$form) {
@@ -730,7 +730,7 @@ class FormsBuilderModule extends ServiceModule
 
             $sql .= " ORDER BY submitted_at DESC";
 
-            $submissions = $db->fetchAll($sql, $params);
+            $submissions = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($submissions as &$submission) {
@@ -816,7 +816,7 @@ class FormsBuilderModule extends ServiceModule
 
             $sql .= " ORDER BY date DESC";
 
-            $analytics = $db->fetchAll($sql, $params);
+            $analytics = $db->select($sql, $params);
 
             return [
                 'success' => true,

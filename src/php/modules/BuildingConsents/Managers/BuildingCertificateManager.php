@@ -124,7 +124,7 @@ class BuildingCertificateManager
 
             $sql .= " ORDER BY issue_date DESC";
 
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -152,7 +152,7 @@ class BuildingCertificateManager
     {
         try {
             $sql = "SELECT * FROM building_certificates WHERE certificate_number = ?";
-            $result = $this->db->fetch($sql, [$certificateNumber]);
+            $result = $this->db->selectOne($sql, [$certificateNumber]);
 
             if ($result) {
                 $result['conditions'] = json_decode($result['conditions'], true);
@@ -298,7 +298,7 @@ class BuildingCertificateManager
                     AND expiry_date BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL ? DAY)
                     ORDER BY expiry_date ASC";
 
-            $results = $this->db->fetchAll($sql, [$daysAhead]);
+            $results = $this->db->select($sql, [$daysAhead]);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -331,7 +331,7 @@ class BuildingCertificateManager
                     AND expiry_date < NOW()
                     ORDER BY expiry_date DESC";
 
-            $results = $this->db->fetchAll($sql);
+            $results = $this->db->select($sql);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -424,7 +424,7 @@ class BuildingCertificateManager
             $sql .= " GROUP BY certificate_type, status, DATE_FORMAT(issue_date, '%Y-%m')
                      ORDER BY issue_month DESC, certificate_type";
 
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             return [
                 'success' => true,
@@ -525,7 +525,7 @@ class BuildingCertificateManager
                     FROM building_inspections
                     WHERE application_id = ? AND status = 'completed'";
 
-            $result = $this->db->fetch($sql, [$applicationId]);
+            $result = $this->db->selectOne($sql, [$applicationId]);
 
             return $result && $result['total'] > 0 && $result['total'] === $result['passed'];
         } catch (Exception $e) {
@@ -553,7 +553,7 @@ class BuildingCertificateManager
                     WHERE application_id = ? AND inspection_type = 'final'
                     AND status = 'completed' AND result = 'pass'";
 
-            $result = $this->db->fetch($sql, [$applicationId]);
+            $result = $this->db->selectOne($sql, [$applicationId]);
 
             return $result && $result['count'] > 0;
         } catch (Exception $e) {
@@ -570,7 +570,7 @@ class BuildingCertificateManager
             $sql = "SELECT COUNT(*) as total, SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) as paid
                     FROM building_fees WHERE application_id = ?";
 
-            $result = $this->db->fetch($sql, [$applicationId]);
+            $result = $this->db->selectOne($sql, [$applicationId]);
 
             return $result && $result['total'] > 0 && $result['total'] === $result['paid'];
         } catch (Exception $e) {
@@ -600,7 +600,7 @@ class BuildingCertificateManager
                 $certificate['status']
             ];
 
-            return $this->db->execute($sql, $params);
+            return $this->db->query($sql, $params);
         } catch (Exception $e) {
             error_log("Error saving building certificate: " . $e->getMessage());
             return false;
@@ -629,7 +629,7 @@ class BuildingCertificateManager
             $params[] = $certificateNumber;
 
             $sql = "UPDATE building_certificates SET " . implode(', ', $setParts) . " WHERE certificate_number = ?";
-            return $this->db->execute($sql, $params);
+            return $this->db->query($sql, $params);
         } catch (Exception $e) {
             error_log("Error updating certificate: " . $e->getMessage());
             return false;
@@ -643,7 +643,7 @@ class BuildingCertificateManager
     {
         try {
             $sql = "SELECT * FROM building_consent_applications WHERE application_id = ?";
-            return $this->db->fetch($sql, [$applicationId]);
+            return $this->db->selectOne($sql, [$applicationId]);
         } catch (Exception $e) {
             error_log("Error getting application: " . $e->getMessage());
             return null;

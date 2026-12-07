@@ -254,48 +254,6 @@ class Database
     }
 
     /**
-     * PDO-style alias for selectOne(). Modules were written against PDO's names;
-     * new code should call selectOne().
-     */
-    public function fetch(string $query, array $params = []): ?array
-    {
-        return $this->selectOne($query, $params);
-    }
-
-    /**
-     * PDO-style alias for select(). New code should call select().
-     */
-    public function fetchAll(string $query, array $params = []): array
-    {
-        return $this->select($query, $params);
-    }
-
-    /**
-     * PDO-style alias for query(), which executes a statement and returns it.
-     */
-    public function execute(string $query, array $params = []): \PDOStatement
-    {
-        return $this->query($query, $params);
-    }
-
-    /**
-     * Prepare a statement on the underlying connection. Parameters bound through
-     * the returned statement's execute() are not normalised (see normalizeParams).
-     */
-    public function prepare(string $query): \PDOStatement
-    {
-        return $this->getPdo()->prepare($query);
-    }
-
-    /**
-     * Execute a statement without parameters and return the affected row count.
-     */
-    public function exec(string $query): int|false
-    {
-        return $this->getPdo()->exec($query);
-    }
-
-    /**
      * Execute an INSERT query
      *
      * @param string $table The table name

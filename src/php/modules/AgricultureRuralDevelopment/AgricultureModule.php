@@ -367,7 +367,7 @@ class AgricultureModule extends ServiceModule
 
             $sql .= " ORDER BY created_at DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -418,7 +418,7 @@ class AgricultureModule extends ServiceModule
 
             $sql .= " ORDER BY application_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -489,7 +489,7 @@ class AgricultureModule extends ServiceModule
                 $farm['notes']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving farm registration: " . $e->getMessage());
             return false;
@@ -523,7 +523,7 @@ class AgricultureModule extends ServiceModule
                 $subsidy['notes']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving subsidy application: " . $e->getMessage());
             return false;

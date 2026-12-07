@@ -97,7 +97,7 @@ class BuildingConsentRepository extends BaseRepository
         }
 
         try {
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -155,7 +155,7 @@ class BuildingConsentRepository extends BaseRepository
                     FROM {$this->table}
                     GROUP BY status";
 
-            $results = $this->db->fetchAll($sql);
+            $results = $this->db->select($sql);
 
             $stats = [
                 'total_applications' => 0,
@@ -215,7 +215,7 @@ class BuildingConsentRepository extends BaseRepository
         }
 
         try {
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -254,7 +254,7 @@ class BuildingConsentRepository extends BaseRepository
         }
 
         try {
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -281,7 +281,7 @@ class BuildingConsentRepository extends BaseRepository
                 ORDER BY created_at ASC";
 
         try {
-            $results = $this->db->fetchAll($sql, [$overdueDate]);
+            $results = $this->db->select($sql, [$overdueDate]);
 
             // Cast attributes for each result
             foreach ($results as &$result) {

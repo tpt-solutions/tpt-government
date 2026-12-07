@@ -557,7 +557,7 @@ class OmbudsmanModule extends ServiceModule
 
             $sql .= " ORDER BY submitted_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -708,7 +708,7 @@ class OmbudsmanModule extends ServiceModule
 
             $sql .= " ORDER BY timeline_start DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -761,7 +761,7 @@ class OmbudsmanModule extends ServiceModule
 
             $sql .= " ORDER BY review_period_start DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -809,7 +809,7 @@ class OmbudsmanModule extends ServiceModule
 
             $sql .= " ORDER BY report_period_start DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -902,7 +902,7 @@ class OmbudsmanModule extends ServiceModule
                 $complaint['submitted_date']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving complaint: " . $e->getMessage());
             return false;
@@ -918,7 +918,7 @@ class OmbudsmanModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "SELECT * FROM complaints WHERE complaint_id = ?";
-            $result = $db->fetch($sql, [$complaintId]);
+            $result = $db->selectOne($sql, [$complaintId]);
 
             if ($result) {
                 $result['attachments'] = json_decode($result['attachments'], true);
@@ -941,7 +941,7 @@ class OmbudsmanModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "SELECT * FROM investigations WHERE complaint_id = ? ORDER BY timeline_start DESC";
-            $results = $db->fetchAll($sql, [$complaintId]);
+            $results = $db->select($sql, [$complaintId]);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -971,7 +971,7 @@ class OmbudsmanModule extends ServiceModule
                     JOIN investigations i ON r.source_id = i.investigation_id
                     WHERE i.complaint_id = ? AND r.source_type = 'investigation'
                     ORDER BY r.created_at DESC";
-            $results = $db->fetchAll($sql, [$complaintId]);
+            $results = $db->select($sql, [$complaintId]);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -995,7 +995,7 @@ class OmbudsmanModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "SELECT * FROM case_participants WHERE case_id = ? ORDER BY created_at DESC";
-            $results = $db->fetchAll($sql, [$caseId]);
+            $results = $db->select($sql, [$caseId]);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -1044,7 +1044,7 @@ class OmbudsmanModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "UPDATE complaints SET status = ? WHERE complaint_id = ?";
-            return $db->execute($sql, [$status, $complaintId]);
+            return $db->query($sql, [$status, $complaintId]);
         } catch (\Exception $e) {
             error_log("Error updating complaint status: " . $e->getMessage());
             return false;
@@ -1076,7 +1076,7 @@ class OmbudsmanModule extends ServiceModule
                 $appeal['documents']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving appeal: " . $e->getMessage());
             return false;
@@ -1102,7 +1102,7 @@ class OmbudsmanModule extends ServiceModule
                 $caseId
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error updating complaint feedback: " . $e->getMessage());
             return false;

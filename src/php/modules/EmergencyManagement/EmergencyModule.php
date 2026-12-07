@@ -702,7 +702,7 @@ class EmergencyModule extends ServiceModule
             $params[] = $limit;
             $params[] = $offset;
 
-            $incidents = $db->fetchAll($sql, $params);
+            $incidents = $db->select($sql, $params);
 
             // Decode JSON fields and enrich data
             foreach ($incidents as &$incident) {
@@ -759,7 +759,7 @@ class EmergencyModule extends ServiceModule
 
             $sql .= " ORDER BY issued_at DESC";
 
-            $alerts = $db->fetchAll($sql, $params);
+            $alerts = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($alerts as &$alert) {
@@ -811,7 +811,7 @@ class EmergencyModule extends ServiceModule
 
             $sql .= " ORDER BY resource_type ASC, name ASC";
 
-            $resources = $db->fetchAll($sql, $params);
+            $resources = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($resources as &$resource) {
@@ -871,7 +871,7 @@ class EmergencyModule extends ServiceModule
                 $params[] = $filters['incident_type'];
             }
 
-            $result = $db->fetch($sql, $params);
+            $result = $db->selectOne($sql, $params);
 
             // Calculate additional metrics
             $result['resolution_rate'] = $result['total_incidents'] > 0
@@ -904,7 +904,7 @@ class EmergencyModule extends ServiceModule
             $db = Database::getInstance();
 
             // Get active incidents
-            $activeIncidents = $db->fetchAll(
+            $activeIncidents = $db->select(
                 "SELECT incident_id, title, incident_type, severity, status, location_description
                  FROM emergency_incidents
                  WHERE status IN ('reported', 'assessing', 'responding', 'recovering')
@@ -913,7 +913,7 @@ class EmergencyModule extends ServiceModule
             );
 
             // Get active alerts
-            $activeAlerts = $db->fetchAll(
+            $activeAlerts = $db->select(
                 "SELECT alert_id, title, message, severity, urgency, effective_until
                  FROM emergency_alerts
                  WHERE status = 'active' AND effective_until > NOW()

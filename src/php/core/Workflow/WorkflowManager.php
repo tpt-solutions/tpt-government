@@ -118,7 +118,7 @@ class WorkflowManager
         try {
             $sql = "SELECT current_state FROM workflow_instances
                     WHERE workflow_type = ? AND instance_id = ?";
-            $result = $this->db->fetch($sql, [$workflowType, $instanceId]);
+            $result = $this->db->selectOne($sql, [$workflowType, $instanceId]);
 
             return $result ? $result['current_state'] : null;
         } catch (Exception $e) {
@@ -160,7 +160,7 @@ class WorkflowManager
                     (workflow_type, instance_id, current_state, initial_data, created_at, updated_at)
                     VALUES (?, ?, ?, ?, NOW(), NOW())";
 
-            $result = $this->db->execute($sql, [
+            $result = $this->db->query($sql, [
                 $workflowType,
                 $instanceId,
                 $initialState,
@@ -236,7 +236,7 @@ class WorkflowManager
                         SET current_state = ?, updated_at = NOW()
                         WHERE workflow_type = ? AND instance_id = ?";
 
-                $this->db->execute($sql, [$newState, $workflowType, $instanceId]);
+                $this->db->query($sql, [$newState, $workflowType, $instanceId]);
 
                 // Log transition
                 $this->logTransition($workflowType, $instanceId, $currentState, $newState, $transitionData);
@@ -413,7 +413,7 @@ class WorkflowManager
                 (workflow_type, instance_id, from_state, to_state, transition_data, created_at)
                 VALUES (?, ?, ?, ?, ?, NOW())";
 
-        $this->db->execute($sql, [
+        $this->db->query($sql, [
             $workflowType,
             $instanceId,
             $fromState,
@@ -433,7 +433,7 @@ class WorkflowManager
                     WHERE workflow_type = ? AND instance_id = ?
                     ORDER BY created_at DESC";
 
-            $results = $this->db->fetchAll($sql, [$workflowType, $instanceId]);
+            $results = $this->db->select($sql, [$workflowType, $instanceId]);
 
             return array_map(function($result) {
                 return [
@@ -489,7 +489,7 @@ class WorkflowManager
 
             $sql .= " GROUP BY workflow_type, current_state ORDER BY workflow_type, current_state";
 
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             $stats = [];
             foreach ($results as $result) {

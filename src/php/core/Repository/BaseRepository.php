@@ -33,7 +33,7 @@ abstract class BaseRepository
     {
         try {
             $sql = "SELECT * FROM {$this->table} WHERE {$this->primaryKey} = ?";
-            $result = $this->db->fetch($sql, [$id]);
+            $result = $this->db->selectOne($sql, [$id]);
 
             return $result ? $this->castAttributes($result) : null;
         } catch (Exception $e) {
@@ -49,7 +49,7 @@ abstract class BaseRepository
     {
         try {
             $sql = "SELECT * FROM {$this->table} WHERE {$field} = ?";
-            $result = $this->db->fetch($sql, [$value]);
+            $result = $this->db->selectOne($sql, [$value]);
 
             return $result ? $this->castAttributes($result) : null;
         } catch (Exception $e) {
@@ -83,7 +83,7 @@ abstract class BaseRepository
                 }
             }
 
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -121,7 +121,7 @@ abstract class BaseRepository
                 }
             }
 
-            $results = $this->db->fetchAll($sql);
+            $results = $this->db->select($sql);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -152,7 +152,7 @@ abstract class BaseRepository
 
             $sql = "INSERT INTO {$this->table} (" . implode(',', $columns) . ") VALUES ({$placeholders})";
 
-            $result = $this->db->execute($sql, array_values($data));
+            $result = $this->db->query($sql, array_values($data));
 
             if ($result) {
                 return $this->db->lastInsertId();
@@ -189,7 +189,7 @@ abstract class BaseRepository
 
             $sql = "UPDATE {$this->table} SET " . implode(', ', $setParts) . " WHERE {$this->primaryKey} = ?";
 
-            return $this->db->execute($sql, $params);
+            return $this->db->query($sql, $params);
         } catch (Exception $e) {
             error_log("Error updating record in {$this->table}: " . $e->getMessage());
             return false;
@@ -203,7 +203,7 @@ abstract class BaseRepository
     {
         try {
             $sql = "DELETE FROM {$this->table} WHERE {$this->primaryKey} = ?";
-            return $this->db->execute($sql, [$id]);
+            return $this->db->query($sql, [$id]);
         } catch (Exception $e) {
             error_log("Error deleting record from {$this->table}: " . $e->getMessage());
             return false;
@@ -217,7 +217,7 @@ abstract class BaseRepository
     {
         try {
             $sql = "SELECT COUNT(*) as count FROM {$this->table} WHERE {$this->primaryKey} = ?";
-            $result = $this->db->fetch($sql, [$id]);
+            $result = $this->db->selectOne($sql, [$id]);
 
             return $result && $result['count'] > 0;
         } catch (Exception $e) {
@@ -241,7 +241,7 @@ abstract class BaseRepository
                 $params = [];
             }
 
-            $result = $this->db->fetch($sql, $params);
+            $result = $this->db->selectOne($sql, $params);
 
             return $result ? (int)$result['count'] : 0;
         } catch (Exception $e) {
@@ -285,7 +285,7 @@ abstract class BaseRepository
     public function query(string $sql, array $params = []): array
     {
         try {
-            return $this->db->fetchAll($sql, $params);
+            return $this->db->select($sql, $params);
         } catch (Exception $e) {
             error_log("Error executing query on {$this->table}: " . $e->getMessage());
             return [];
@@ -298,7 +298,7 @@ abstract class BaseRepository
     public function queryOne(string $sql, array $params = []): ?array
     {
         try {
-            return $this->db->fetch($sql, $params);
+            return $this->db->selectOne($sql, $params);
         } catch (Exception $e) {
             error_log("Error executing query on {$this->table}: " . $e->getMessage());
             return null;

@@ -154,7 +154,7 @@ class BuildingInspectionManager
 
             $sql .= " ORDER BY scheduled_date DESC";
 
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -183,7 +183,7 @@ class BuildingInspectionManager
     {
         try {
             $sql = "SELECT * FROM building_inspections WHERE id = ?";
-            $result = $this->db->fetch($sql, [$inspectionId]);
+            $result = $this->db->selectOne($sql, [$inspectionId]);
 
             if ($result) {
                 $result['findings'] = json_decode($result['findings'], true);
@@ -219,7 +219,7 @@ class BuildingInspectionManager
             $params[] = $inspectionId;
 
             $sql = "UPDATE building_inspections SET " . implode(', ', $setParts) . " WHERE id = ?";
-            return $this->db->execute($sql, $params);
+            return $this->db->query($sql, $params);
         } catch (Exception $e) {
             error_log("Error updating inspection: " . $e->getMessage());
             return false;
@@ -364,7 +364,7 @@ class BuildingInspectionManager
                     AND scheduled_date BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL ? DAY)
                     ORDER BY scheduled_date ASC";
 
-            $results = $this->db->fetchAll($sql, [$daysAhead]);
+            $results = $this->db->select($sql, [$daysAhead]);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -397,7 +397,7 @@ class BuildingInspectionManager
                     AND scheduled_date < NOW()
                     ORDER BY scheduled_date ASC";
 
-            $results = $this->db->fetchAll($sql);
+            $results = $this->db->select($sql);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -467,7 +467,7 @@ class BuildingInspectionManager
                 $inspection['status']
             ];
 
-            return $this->db->execute($sql, $params);
+            return $this->db->query($sql, $params);
         } catch (Exception $e) {
             error_log("Error saving building inspection: " . $e->getMessage());
             return false;
@@ -487,7 +487,7 @@ class BuildingInspectionManager
             }
 
             $sql = "UPDATE building_inspections SET follow_up_required = TRUE, follow_up_date = ? WHERE id = ?";
-            return $db->execute($sql, [$followUpDate, $inspectionId]);
+            return $db->query($sql, [$followUpDate, $inspectionId]);
         } catch (Exception $e) {
             error_log("Error scheduling follow-up inspection: " . $e->getMessage());
             return false;
@@ -501,7 +501,7 @@ class BuildingInspectionManager
     {
         try {
             $sql = "SELECT * FROM building_consent_applications WHERE application_id = ?";
-            return $this->db->fetch($sql, [$applicationId]);
+            return $this->db->selectOne($sql, [$applicationId]);
         } catch (Exception $e) {
             error_log("Error getting application: " . $e->getMessage());
             return null;

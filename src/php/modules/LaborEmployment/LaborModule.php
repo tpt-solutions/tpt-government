@@ -747,7 +747,7 @@ class LaborModule extends ServiceModule
 
             $sql .= " ORDER BY registration_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -795,7 +795,7 @@ class LaborModule extends ServiceModule
 
             $sql .= " ORDER BY registration_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -845,7 +845,7 @@ class LaborModule extends ServiceModule
 
             $sql .= " ORDER BY posted_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -892,7 +892,7 @@ class LaborModule extends ServiceModule
 
             $sql .= " ORDER BY start_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -1023,7 +1023,7 @@ class LaborModule extends ServiceModule
                 $seeker['notes']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving job seeker: " . $e->getMessage());
             return false;
@@ -1059,7 +1059,7 @@ class LaborModule extends ServiceModule
                 $employer['notes']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving employer: " . $e->getMessage());
             return false;
@@ -1100,7 +1100,7 @@ class LaborModule extends ServiceModule
                 $job['notes']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving job posting: " . $e->getMessage());
             return false;
@@ -1138,7 +1138,7 @@ class LaborModule extends ServiceModule
                 $application['feedback']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving job application: " . $e->getMessage());
             return false;
@@ -1154,7 +1154,7 @@ class LaborModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "SELECT * FROM job_postings WHERE job_id = ?";
-            $result = $db->fetch($sql, [$jobId]);
+            $result = $db->selectOne($sql, [$jobId]);
 
             if ($result) {
                 $result['salary_range'] = json_decode($result['salary_range'], true);
@@ -1179,7 +1179,7 @@ class LaborModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "SELECT * FROM training_programs WHERE program_id = ?";
-            $result = $db->fetch($sql, [$programId]);
+            $result = $db->selectOne($sql, [$programId]);
 
             if ($result) {
                 $result['prerequisites'] = json_decode($result['prerequisites'], true);
@@ -1203,7 +1203,7 @@ class LaborModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "UPDATE job_postings SET applications_count = applications_count + 1 WHERE job_id = ?";
-            return $db->execute($sql, [$jobId]);
+            return $db->query($sql, [$jobId]);
         } catch (\Exception $e) {
             error_log("Error incrementing job application count: " . $e->getMessage());
             return false;
@@ -1219,7 +1219,7 @@ class LaborModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "UPDATE training_programs SET enrolled_count = enrolled_count + 1 WHERE program_id = ?";
-            return $db->execute($sql, [$programId]);
+            return $db->query($sql, [$programId]);
         } catch (\Exception $e) {
             error_log("Error incrementing training enrollment: " . $e->getMessage());
             return false;

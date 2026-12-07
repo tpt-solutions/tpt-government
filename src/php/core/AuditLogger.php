@@ -206,7 +206,7 @@ class AuditLogger
             ];
 
             // Insert audit record
-            $stmt = $this->database->prepare("
+            $stmt = $this->database->getPdo()->prepare("
                 INSERT INTO audit_logs (
                     event_type, event_description, risk_level, risk_score,
                     user_id, user_email, user_role, session_id,
@@ -557,7 +557,7 @@ class AuditLogger
     {
         try {
             // Archive old logs (simplified - in production, you'd move to archive tables)
-            $this->database->execute("
+            $this->database->query("
                 DELETE FROM audit_logs
                 WHERE timestamp < DATE_SUB(NOW(), INTERVAL ? DAY)
             ", [$this->config['retention_days']]);
@@ -567,7 +567,7 @@ class AuditLogger
             if (($logCount['count'] ?? 0) > $this->config['max_log_size']) {
                 // Archive oldest 20% of logs
                 $archiveCount = intval($this->config['max_log_size'] * 0.2);
-                $this->database->execute("
+                $this->database->query("
                     DELETE FROM audit_logs
                     ORDER BY timestamp ASC
                     LIMIT ?
@@ -853,7 +853,7 @@ class AuditLogger
             }
 
             // Store in database
-            $stmt = $this->database->prepare("
+            $stmt = $this->database->getPdo()->prepare("
                 INSERT INTO system_settings (setting_key, setting_value, updated_by, updated_at)
                 VALUES ('audit_retention_days', ?, ?, NOW())
                 ON DUPLICATE KEY UPDATE
@@ -991,7 +991,7 @@ class AuditLogger
             $beforeCount = $beforeCount['count'] ?? 0;
 
             // Perform cleanup
-            $deletedCount = $this->database->execute("
+            $deletedCount = $this->database->query("
                 DELETE FROM audit_logs
                 WHERE timestamp < DATE_SUB(NOW(), INTERVAL ? DAY)
             ", [$this->config['retention_days']]);

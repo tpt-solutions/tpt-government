@@ -106,7 +106,7 @@ class JobSeekerService
 
             $sql .= " ORDER BY registration_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -183,7 +183,7 @@ class JobSeekerService
             $sql = "UPDATE job_seekers SET " . implode(', ', $updateFields) . " WHERE seeker_id = ?";
             $params[] = $seekerId;
 
-            $success = $db->execute($sql, $params);
+            $success = $db->query($sql, $params);
 
             return [
                 'success' => $success,
@@ -207,7 +207,7 @@ class JobSeekerService
             $db = Database::getInstance();
 
             $sql = "SELECT * FROM job_seekers WHERE seeker_id = ?";
-            $result = $db->fetch($sql, [$seekerId]);
+            $result = $db->selectOne($sql, [$seekerId]);
 
             if ($result) {
                 $result['personal_info'] = json_decode($result['personal_info'], true);
@@ -233,7 +233,7 @@ class JobSeekerService
             $db = Database::getInstance();
 
             $sql = "DELETE FROM job_seekers WHERE seeker_id = ?";
-            return $db->execute($sql, [$seekerId]);
+            return $db->query($sql, [$seekerId]);
         } catch (\Exception $e) {
             error_log("Error deleting job seeker: " . $e->getMessage());
             return false;
@@ -276,7 +276,7 @@ class JobSeekerService
                 $seeker['notes']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving job seeker: " . $e->getMessage());
             return false;

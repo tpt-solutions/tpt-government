@@ -813,7 +813,7 @@ class IdentityServicesModule extends ServiceModule
 
             $sql .= " ORDER BY i.created_at DESC LIMIT 100";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             return [
                 'success' => true,
@@ -1202,7 +1202,7 @@ class IdentityServicesModule extends ServiceModule
 
             $sql .= " ORDER BY upload_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -1293,7 +1293,7 @@ class IdentityServicesModule extends ServiceModule
 
             $sql .= " ORDER BY requested_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -1342,7 +1342,7 @@ class IdentityServicesModule extends ServiceModule
 
             $sql .= " ORDER BY submitted_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -1392,7 +1392,7 @@ class IdentityServicesModule extends ServiceModule
 
             $sql .= " ORDER BY applied_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -1687,7 +1687,7 @@ class IdentityServicesModule extends ServiceModule
         try {
             $db = Database::getInstance();
             $sql = "SELECT * FROM identities WHERE identity_number = ? OR id = ?";
-            $identity = $db->fetch($sql, [$identityId, $identityId]);
+            $identity = $db->selectOne($sql, [$identityId, $identityId]);
 
             if ($identity) {
                 $identity['document_references'] = json_decode($identity['document_references'], true);
@@ -1734,7 +1734,7 @@ class IdentityServicesModule extends ServiceModule
         try {
             $db = Database::getInstance();
             $sql = "SELECT * FROM biometric_records WHERE person_id = ? AND biometric_type = ? AND status = 'active' ORDER BY capture_date DESC LIMIT 1";
-            return $db->fetch($sql, [$personId, $biometricType]);
+            return $db->selectOne($sql, [$personId, $biometricType]);
         } catch (\Exception $e) {
             error_log("Error getting biometric record: " . $e->getMessage());
             return null;

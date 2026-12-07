@@ -89,7 +89,7 @@ class BuildingFeeManager
                     $invoiceNumber
                 ];
 
-                if (!$this->db->execute($sql, $params)) {
+                if (!$this->db->query($sql, $params)) {
                     return false;
                 }
             }
@@ -189,7 +189,7 @@ class BuildingFeeManager
 
             $sql .= " ORDER BY created_at DESC";
 
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             return [
                 'success' => true,
@@ -212,7 +212,7 @@ class BuildingFeeManager
     {
         try {
             $sql = "SELECT * FROM building_fees WHERE invoice_number = ?";
-            return $this->db->fetch($sql, [$invoiceNumber]);
+            return $this->db->selectOne($sql, [$invoiceNumber]);
         } catch (Exception $e) {
             error_log("Error getting fee: " . $e->getMessage());
             return null;
@@ -226,7 +226,7 @@ class BuildingFeeManager
     {
         try {
             $sql = "UPDATE building_fees SET status = ?, payment_date = ?, payment_method = ? WHERE invoice_number = ?";
-            return $this->db->execute($sql, [$status, $paymentDate, $paymentMethod, $invoiceNumber]);
+            return $this->db->query($sql, [$status, $paymentDate, $paymentMethod, $invoiceNumber]);
         } catch (Exception $e) {
             error_log("Error updating fee status: " . $e->getMessage());
             return false;
@@ -244,7 +244,7 @@ class BuildingFeeManager
                     AND due_date < CURDATE()
                     ORDER BY due_date ASC";
 
-            $results = $this->db->fetchAll($sql);
+            $results = $this->db->select($sql);
 
             return [
                 'success' => true,
@@ -271,7 +271,7 @@ class BuildingFeeManager
                     AND due_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL ? DAY)
                     ORDER BY due_date ASC";
 
-            $results = $this->db->fetchAll($sql, [$daysAhead]);
+            $results = $this->db->select($sql, [$daysAhead]);
 
             return [
                 'success' => true,
@@ -425,7 +425,7 @@ class BuildingFeeManager
             $sql .= " GROUP BY fee_type, status, DATE_FORMAT(created_at, '%Y-%m')
                      ORDER BY month DESC, fee_type";
 
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Calculate totals
             $totals = [
@@ -545,7 +545,7 @@ class BuildingFeeManager
                     FROM building_fees
                     WHERE application_id = ?";
 
-            $result = $this->db->fetch($sql, [$applicationId]);
+            $result = $this->db->selectOne($sql, [$applicationId]);
 
             if ($result) {
                 $result['outstanding_balance'] = $result['total_amount'] - $result['paid_amount'];
@@ -594,7 +594,7 @@ class BuildingFeeManager
     {
         try {
             $sql = "SELECT * FROM building_consent_applications WHERE application_id = ?";
-            return $this->db->fetch($sql, [$applicationId]);
+            return $this->db->selectOne($sql, [$applicationId]);
         } catch (Exception $e) {
             error_log("Error getting application: " . $e->getMessage());
             return null;

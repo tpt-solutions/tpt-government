@@ -577,7 +577,7 @@ class RateLimiter
     private function banIdentifier(string $identifier, int $duration): void
     {
         try {
-            $this->database->execute("
+            $this->database->query("
                 INSERT INTO rate_limit_blacklist (identifier, reason, banned_by, expires_at, created_at)
                 VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL ? SECOND), NOW())
                 ON DUPLICATE KEY UPDATE
@@ -711,7 +711,7 @@ class RateLimiter
     private function logViolation(string $identifier, string $limitType, array $result): void
     {
         try {
-            $this->database->execute("
+            $this->database->query("
                 INSERT INTO rate_limit_violations (
                     identifier, limit_type, violation_type, ip_address,
                     user_agent, request_uri, user_id, created_at
@@ -739,7 +739,7 @@ class RateLimiter
     private function logDDoSAttack(string $identifier): void
     {
         try {
-            $this->database->execute("
+            $this->database->query("
                 INSERT INTO ddos_attacks (
                     identifier, attack_type, severity, affected_endpoints,
                     mitigation_action, detected_at, created_at
@@ -863,21 +863,21 @@ class RateLimiter
             ];
 
             // Clean expired blacklist entries
-            $cleaned['blacklist_entries'] = $this->database->execute("
+            $cleaned['blacklist_entries'] = $this->database->query("
                 UPDATE rate_limit_blacklist
                 SET is_active = 0
                 WHERE expires_at < NOW() AND is_active = 1
             ");
 
             // Clean expired whitelist entries
-            $cleaned['whitelist_entries'] = $this->database->execute("
+            $cleaned['whitelist_entries'] = $this->database->query("
                 UPDATE rate_limit_whitelist
                 SET is_active = 0
                 WHERE expires_at < NOW() AND is_active = 1
             ");
 
             // Clean old violations (keep last 30 days)
-            $cleaned['old_violations'] = $this->database->execute("
+            $cleaned['old_violations'] = $this->database->query("
                 DELETE FROM rate_limit_violations
                 WHERE created_at < DATE_SUB(NOW(), INTERVAL 30 DAY)
             ");

@@ -28,3 +28,7 @@ These files parse, but nothing calls them. Each has a live copy, or nothing need
 - `core/AdvancedCacheManager.php`, `core/ModuleCacheManager.php`, `core/Cache/MultiLayerCache.php`: no callers. `CacheManager.php` is the live cache.
 
 Still in `src/php/` on purpose: `Router.php` (base class of `RouterOptimized`, which is live), `CacheManager.php`, `ServiceModule.php`, `Services/MLProcessor.php` (used by `PredictiveAnalyticsService`).
+
+## Global-namespace service modules (2026-12-07)
+
+Twenty-four modules in `experimental/modules/` have no `namespace` line and extend a bare `ServiceModule`. They fatal on load. Their load-time fixes are applied: `extends \Modules\ServiceModule`, protected members, `bool` and `void` return types, and `SmallBusinessDevelopmentModule::exportDataset` (renamed from `exportData`, which conflicted with the base contract). Before they can go back under `src/php/modules/`, each one still needs `getMetadata()`, `getDefaultConfig()` and `initializeModule()`. Its `require_once __DIR__ . '/../ServiceModule.php'` also assumes the live folder layout and must be fixed on the move back.

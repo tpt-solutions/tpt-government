@@ -495,7 +495,7 @@ class StatisticsModule extends ServiceModule
                 $householdParams[] = $filters['tenure_type'];
             }
 
-            $households = $db->fetchAll($householdSql, $householdParams);
+            $households = $db->select($householdSql, $householdParams);
 
             // Get person data
             $personSql = "SELECT * FROM census_persons WHERE 1=1";
@@ -511,7 +511,7 @@ class StatisticsModule extends ServiceModule
                 $personParams[] = $filters['gender'];
             }
 
-            $persons = $db->fetchAll($personSql, $personParams);
+            $persons = $db->select($personSql, $personParams);
 
             // Calculate aggregated statistics
             $statistics = $this->calculateCensusStatistics($households, $persons);
@@ -631,7 +631,7 @@ class StatisticsModule extends ServiceModule
 
             $sql .= " ORDER BY survey_period_start DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -726,7 +726,7 @@ class StatisticsModule extends ServiceModule
 
             $sql .= " ORDER BY last_updated DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -771,7 +771,7 @@ class StatisticsModule extends ServiceModule
 
             $sql .= " ORDER BY publication_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -996,7 +996,7 @@ class StatisticsModule extends ServiceModule
                 $household['response_status']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving household: " . $e->getMessage());
             return false;
@@ -1039,7 +1039,7 @@ class StatisticsModule extends ServiceModule
                 $person['internet_access']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving person: " . $e->getMessage());
             return false;
@@ -1055,7 +1055,7 @@ class StatisticsModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "SELECT * FROM statistical_surveys WHERE survey_id = ?";
-            $result = $db->fetch($sql, [$surveyId]);
+            $result = $db->selectOne($sql, [$surveyId]);
 
             if ($result) {
                 $result['survey_questions'] = json_decode($result['survey_questions'], true);
@@ -1092,7 +1092,7 @@ class StatisticsModule extends ServiceModule
                 $response['completion_time_minutes']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving survey response: " . $e->getMessage());
             return false;
@@ -1109,19 +1109,19 @@ class StatisticsModule extends ServiceModule
 
             // Calculate current response rate
             $sql = "SELECT COUNT(*) as total_responses FROM survey_responses WHERE survey_id = ?";
-            $result = $db->fetch($sql, [$surveyId]);
+            $result = $db->selectOne($sql, [$surveyId]);
             $totalResponses = $result ? $result['total_responses'] : 0;
 
             // Get survey sample size
             $sql = "SELECT sample_size FROM statistical_surveys WHERE survey_id = ?";
-            $survey = $db->fetch($sql, [$surveyId]);
+            $survey = $db->selectOne($sql, [$surveyId]);
 
             if ($survey && $survey['sample_size'] > 0) {
                 $responseRate = ($totalResponses / $survey['sample_size']) * 100;
 
                 // Update survey response rate
                 $sql = "UPDATE statistical_surveys SET response_rate = ? WHERE survey_id = ?";
-                return $db->execute($sql, [$responseRate, $surveyId]);
+                return $db->query($sql, [$responseRate, $surveyId]);
             }
 
             return false;
@@ -1163,7 +1163,7 @@ class StatisticsModule extends ServiceModule
                 $report['limitations']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving statistical report: " . $e->getMessage());
             return false;

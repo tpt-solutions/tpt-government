@@ -666,7 +666,7 @@ class FireModule extends ServiceModule
             $params[] = $limit;
             $params[] = $offset;
 
-            $incidents = $db->fetchAll($sql, $params);
+            $incidents = $db->select($sql, $params);
 
             // Decode JSON fields and enrich data
             foreach ($incidents as &$incident) {
@@ -720,7 +720,7 @@ class FireModule extends ServiceModule
 
             $sql .= " ORDER BY station_number ASC";
 
-            $stations = $db->fetchAll($sql, $params);
+            $stations = $db->select($sql, $params);
 
             return [
                 'success' => true,
@@ -767,7 +767,7 @@ class FireModule extends ServiceModule
 
             $sql .= " ORDER BY f.last_name ASC";
 
-            $firefighters = $db->fetchAll($sql, $params);
+            $firefighters = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($firefighters as &$firefighter) {
@@ -829,7 +829,7 @@ class FireModule extends ServiceModule
                 $params[] = $filters['station_id'];
             }
 
-            $result = $db->fetch($sql, $params);
+            $result = $db->selectOne($sql, $params);
 
             // Calculate additional metrics
             $result['resolution_rate'] = $result['total_incidents'] > 0

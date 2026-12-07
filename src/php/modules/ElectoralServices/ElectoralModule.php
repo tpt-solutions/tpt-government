@@ -773,7 +773,7 @@ class ElectoralModule extends ServiceModule
 
             $sql .= " ORDER BY registration_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -818,7 +818,7 @@ class ElectoralModule extends ServiceModule
 
             $sql .= " ORDER BY election_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -869,7 +869,7 @@ class ElectoralModule extends ServiceModule
 
             $sql .= " ORDER BY nomination_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -1029,7 +1029,7 @@ class ElectoralModule extends ServiceModule
                 $voter['notes']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving voter: " . $e->getMessage());
             return false;
@@ -1065,7 +1065,7 @@ class ElectoralModule extends ServiceModule
                 $election['results']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving election: " . $e->getMessage());
             return false;
@@ -1104,7 +1104,7 @@ class ElectoralModule extends ServiceModule
                 $candidate['status']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving candidate: " . $e->getMessage());
             return false;
@@ -1138,7 +1138,7 @@ class ElectoralModule extends ServiceModule
                 $vote['status']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving vote: " . $e->getMessage());
             return false;
@@ -1154,7 +1154,7 @@ class ElectoralModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "SELECT * FROM elections WHERE election_id = ?";
-            $result = $db->fetch($sql, [$electionId]);
+            $result = $db->selectOne($sql, [$electionId]);
 
             if ($result) {
                 $result['electoral_districts'] = json_decode($result['electoral_districts'], true);
@@ -1178,7 +1178,7 @@ class ElectoralModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "SELECT * FROM voters WHERE voter_id = ?";
-            $result = $db->fetch($sql, [$voterId]);
+            $result = $db->selectOne($sql, [$voterId]);
 
             if ($result) {
                 $result['contact_details'] = json_decode($result['contact_details'], true);
@@ -1201,7 +1201,7 @@ class ElectoralModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "SELECT COUNT(*) as count FROM votes WHERE voter_id = ? AND election_id = ?";
-            $result = $db->fetch($sql, [$voterId, $electionId]);
+            $result = $db->selectOne($sql, [$voterId, $electionId]);
 
             return $result && $result['count'] > 0;
         } catch (\Exception $e) {
@@ -1219,7 +1219,7 @@ class ElectoralModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "UPDATE elections SET total_votes_cast = total_votes_cast + 1 WHERE election_id = ?";
-            return $db->execute($sql, [$electionId]);
+            return $db->query($sql, [$electionId]);
         } catch (\Exception $e) {
             error_log("Error incrementing election vote count: " . $e->getMessage());
             return false;
@@ -1248,7 +1248,7 @@ class ElectoralModule extends ServiceModule
             GROUP BY c.candidate_id
             ORDER BY votes_received DESC";
 
-            $results = $db->fetchAll($sql, [$electionId, $electionId]);
+            $results = $db->select($sql, [$electionId, $electionId]);
 
             return $results ?: [];
         } catch (\Exception $e) {
@@ -1319,7 +1319,7 @@ class ElectoralModule extends ServiceModule
             try {
                 $db = Database::getInstance();
                 $sql = "SELECT COUNT(*) as count FROM voters WHERE national_id = ?";
-                $result = $db->fetch($sql, [$data['national_id']]);
+                $result = $db->selectOne($sql, [$data['national_id']]);
                 if ($result && $result['count'] > 0) {
                     $errors[] = "National ID already registered";
                 }

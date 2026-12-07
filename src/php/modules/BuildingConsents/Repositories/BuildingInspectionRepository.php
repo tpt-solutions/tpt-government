@@ -102,7 +102,7 @@ class BuildingInspectionRepository extends BaseRepository
         }
 
         try {
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -141,7 +141,7 @@ class BuildingInspectionRepository extends BaseRepository
                 ORDER BY scheduled_date ASC, scheduled_time ASC";
 
         try {
-            $results = $this->db->fetchAll($sql, [$today]);
+            $results = $this->db->select($sql, [$today]);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -169,7 +169,7 @@ class BuildingInspectionRepository extends BaseRepository
                 ORDER BY scheduled_date ASC, scheduled_time ASC";
 
         try {
-            $results = $this->db->fetchAll($sql, [$today, $futureDate]);
+            $results = $this->db->select($sql, [$today, $futureDate]);
 
             // Cast attributes for each result
             foreach ($results as &$result) {
@@ -249,7 +249,7 @@ class BuildingInspectionRepository extends BaseRepository
                     GROUP BY status, inspection_type
                     ORDER BY status, inspection_type";
 
-            $results = $this->db->fetchAll($sql);
+            $results = $this->db->select($sql);
 
             $stats = [
                 'total_inspections' => 0,
@@ -311,7 +311,7 @@ class BuildingInspectionRepository extends BaseRepository
                 ORDER BY scheduled_date";
 
         try {
-            $results = $this->db->fetchAll($sql, [$inspectorId, $startDate, $endDate]);
+            $results = $this->db->select($sql, [$inspectorId, $startDate, $endDate]);
 
             $workload = [];
             foreach ($results as $result) {
@@ -342,7 +342,7 @@ class BuildingInspectionRepository extends BaseRepository
                 GROUP BY result";
 
         try {
-            $results = $this->db->fetchAll($sql, [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+            $results = $this->db->select($sql, [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
 
             $rates = [
                 'pass' => 0,

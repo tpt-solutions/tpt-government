@@ -97,7 +97,7 @@ class EmployerService
 
             $sql .= " ORDER BY registration_date DESC";
 
-            $results = $db->fetchAll($sql, $params);
+            $results = $db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -181,7 +181,7 @@ class EmployerService
             $sql = "UPDATE employers SET " . implode(', ', $updateFields) . " WHERE employer_id = ?";
             $params[] = $employerId;
 
-            $success = $db->execute($sql, $params);
+            $success = $db->query($sql, $params);
 
             return [
                 'success' => $success,
@@ -205,7 +205,7 @@ class EmployerService
             $db = Database::getInstance();
 
             $sql = "SELECT * FROM employers WHERE employer_id = ?";
-            $result = $db->fetch($sql, [$employerId]);
+            $result = $db->selectOne($sql, [$employerId]);
 
             if ($result) {
                 $result['contact_info'] = json_decode($result['contact_info'], true);
@@ -229,7 +229,7 @@ class EmployerService
 
             $status = $approved ? 'verified' : 'rejected';
             $sql = "UPDATE employers SET verification_status = ? WHERE employer_id = ?";
-            $success = $db->execute($sql, [$status, $employerId]);
+            $success = $db->query($sql, [$status, $employerId]);
 
             if ($success && $approved) {
                 // Get employer data for notification
@@ -265,7 +265,7 @@ class EmployerService
             $db = Database::getInstance();
 
             $sql = "DELETE FROM employers WHERE employer_id = ?";
-            return $db->execute($sql, [$employerId]);
+            return $db->query($sql, [$employerId]);
         } catch (\Exception $e) {
             error_log("Error deleting employer: " . $e->getMessage());
             return false;
@@ -283,23 +283,23 @@ class EmployerService
             $stats = [];
 
             // Total employers
-            $result = $db->fetch("SELECT COUNT(*) as total FROM employers");
+            $result = $db->selectOne("SELECT COUNT(*) as total FROM employers");
             $stats['total_employers'] = $result['total'] ?? 0;
 
             // Verified employers
-            $result = $db->fetch("SELECT COUNT(*) as verified FROM employers WHERE verification_status = 'verified'");
+            $result = $db->selectOne("SELECT COUNT(*) as verified FROM employers WHERE verification_status = 'verified'");
             $stats['verified_employers'] = $result['verified'] ?? 0;
 
             // Pending verification
-            $result = $db->fetch("SELECT COUNT(*) as pending FROM employers WHERE verification_status = 'pending'");
+            $result = $db->selectOne("SELECT COUNT(*) as pending FROM employers WHERE verification_status = 'pending'");
             $stats['pending_verification'] = $result['pending'] ?? 0;
 
             // Employers by industry
-            $results = $db->fetchAll("SELECT industry, COUNT(*) as count FROM employers GROUP BY industry ORDER BY count DESC");
+            $results = $db->select("SELECT industry, COUNT(*) as count FROM employers GROUP BY industry ORDER BY count DESC");
             $stats['employers_by_industry'] = $results;
 
             // Employers by company size
-            $results = $db->fetchAll("SELECT company_size, COUNT(*) as count FROM employers GROUP BY company_size ORDER BY count DESC");
+            $results = $db->select("SELECT company_size, COUNT(*) as count FROM employers GROUP BY company_size ORDER BY count DESC");
             $stats['employers_by_size'] = $results;
 
             return [
@@ -352,7 +352,7 @@ class EmployerService
                 $employer['notes']
             ];
 
-            return $db->execute($sql, $params);
+            return $db->query($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving employer: " . $e->getMessage());
             return false;

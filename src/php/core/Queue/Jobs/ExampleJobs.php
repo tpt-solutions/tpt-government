@@ -770,13 +770,7 @@ class DatabaseMaintenanceJob extends BaseJob
         if (class_exists('Container') && Container::has('database')) {
             $this->db = Container::get('database');
         } else {
-            $config = require CONFIG_PATH . '/database.php';
-            $this->db = new PDO(
-                "pgsql:host={$config['host']};port={$config['port']};dbname={$config['database']}",
-                $config['username'],
-                $config['password'],
-                $config['options']
-            );
+            $this->db = \Core\Database::getInstance();
         }
     }
 
@@ -820,7 +814,7 @@ class DatabaseMaintenanceJob extends BaseJob
 
             $analyzed = 0;
             foreach ($tables as $table) {
-                $this->db->exec("ANALYZE {$table}");
+                $this->db->getPdo()->exec("ANALYZE {$table}");
                 $analyzed++;
             }
 
@@ -839,7 +833,7 @@ class DatabaseMaintenanceJob extends BaseJob
 
             $vacuumed = 0;
             foreach ($tables as $table) {
-                $this->db->exec("VACUUM {$table}");
+                $this->db->getPdo()->exec("VACUUM {$table}");
                 $vacuumed++;
             }
 
@@ -858,7 +852,7 @@ class DatabaseMaintenanceJob extends BaseJob
 
             $reindexed = 0;
             foreach ($indexes as $index) {
-                $this->db->exec("REINDEX INDEX {$index}");
+                $this->db->getPdo()->exec("REINDEX INDEX {$index}");
                 $reindexed++;
             }
 
@@ -874,20 +868,20 @@ class DatabaseMaintenanceJob extends BaseJob
             $deleted = [];
 
             // Clean up old job queue entries (older than 30 days)
-            $stmt = $this->db->prepare("DELETE FROM job_queue WHERE status IN ('completed', 'failed') AND completed_at < ?");
+            $stmt = $this->db->getPdo()->prepare("DELETE FROM job_queue WHERE status IN ('completed', 'failed') AND completed_at < ?");
             $stmt->execute([date('Y-m-d H:i:s', strtotime('-30 days'))]);
             $deleted['old_job_queue_entries'] = $stmt->rowCount();
 
             // Clean up old audit logs (older than 90 days)
             if ($this->tableExists('audit_log')) {
-                $stmt = $this->db->prepare("DELETE FROM audit_log WHERE created_at < ?");
+                $stmt = $this->db->getPdo()->prepare("DELETE FROM audit_log WHERE created_at < ?");
                 $stmt->execute([date('Y-m-d H:i:s', strtotime('-90 days'))]);
                 $deleted['old_audit_logs'] = $stmt->rowCount();
             }
 
             // Clean up old cache entries
             if ($this->tableExists('cache')) {
-                $stmt = $this->db->prepare("DELETE FROM cache WHERE expires_at < CURRENT_TIMESTAMP");
+                $stmt = $this->db->getPdo()->prepare("DELETE FROM cache WHERE expires_at < CURRENT_TIMESTAMP");
                 $stmt->execute();
                 $deleted['expired_cache_entries'] = $stmt->rowCount();
             }
@@ -901,7 +895,7 @@ class DatabaseMaintenanceJob extends BaseJob
     private function tableExists($tableName)
     {
         try {
-            $stmt = $this->db->prepare("SELECT 1 FROM {$tableName} LIMIT 1");
+            $stmt = $this->db->getPdo()->prepare("SELECT 1 FROM {$tableName} LIMIT 1");
             $stmt->execute();
             return true;
         } catch (Exception $e) {

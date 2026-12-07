@@ -623,7 +623,7 @@ class TicketingModule extends ServiceModule
             $params[] = $limit;
             $params[] = $offset;
 
-            $tickets = $db->fetchAll($sql, $params);
+            $tickets = $db->select($sql, $params);
 
             // Decode JSON fields and enrich data
             foreach ($tickets as &$ticket) {
@@ -638,7 +638,7 @@ class TicketingModule extends ServiceModule
             if (!empty($whereConditions)) {
                 $countSql .= " AND " . implode(" AND ", $whereConditions);
             }
-            $totalResult = $db->fetch($countSql, array_slice($params, 0, -2)); // Remove LIMIT and OFFSET params
+            $totalResult = $db->selectOne($countSql, array_slice($params, 0, -2)); // Remove LIMIT and OFFSET params
             $total = $totalResult['total'] ?? 0;
 
             return [
@@ -922,7 +922,7 @@ class TicketingModule extends ServiceModule
                 $params[] = $filters['department'];
             }
 
-            $result = $db->fetch($sql, $params);
+            $result = $db->selectOne($sql, $params);
 
             // Calculate additional metrics
             $result['resolution_rate'] = $result['total_tickets'] > 0
@@ -964,7 +964,7 @@ class TicketingModule extends ServiceModule
                     ORDER BY relevance_score DESC
                     LIMIT 20";
 
-            $articles = $db->fetchAll($sql, [$query, $query]);
+            $articles = $db->select($sql, [$query, $query]);
 
             // Decode tags
             foreach ($articles as &$article) {

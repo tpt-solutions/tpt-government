@@ -110,7 +110,7 @@ class ConfigurationManager
                     WHERE section = ? AND environment = ?
                     ORDER BY config_key";
 
-            $results = $this->db->fetchAll($sql, [$section, $this->envManager->getCurrentEnvironment()]);
+            $results = $this->db->select($sql, [$section, $this->envManager->getCurrentEnvironment()]);
 
             $config = [];
             foreach ($results as $result) {
@@ -157,7 +157,7 @@ class ConfigurationManager
             $isSensitive = $this->isSensitiveField($section, $key);
 
             // Check if configuration exists
-            $existing = $this->db->fetch(
+            $existing = $this->db->selectOne(
                 "SELECT id FROM configuration WHERE section = ? AND config_key = ? AND environment = ?",
                 [$section, $key, $environment]
             );
@@ -167,7 +167,7 @@ class ConfigurationManager
                 $sql = "UPDATE configuration
                         SET config_value = ?, is_sensitive = ?, updated_at = NOW(), updated_by = ?
                         WHERE section = ? AND config_key = ? AND environment = ?";
-                $result = $this->db->execute($sql, [
+                $result = $this->db->query($sql, [
                     json_encode($value),
                     $isSensitive,
                     $userId,
@@ -180,7 +180,7 @@ class ConfigurationManager
                 $sql = "INSERT INTO configuration
                         (section, config_key, config_value, is_sensitive, environment, created_at, updated_at, updated_by)
                         VALUES (?, ?, ?, ?, ?, NOW(), NOW(), ?)";
-                $result = $this->db->execute($sql, [
+                $result = $this->db->query($sql, [
                     $section,
                     $key,
                     json_encode($value),
@@ -327,7 +327,7 @@ class ConfigurationManager
             $environment = $this->envManager->getCurrentEnvironment();
 
             // Get all configuration for the section
-            $config = $this->db->fetchAll(
+            $config = $this->db->select(
                 "SELECT config_key, config_value, is_sensitive FROM configuration
                  WHERE section = ? AND environment = ?",
                 [$section, $environment]
@@ -346,7 +346,7 @@ class ConfigurationManager
                     (section, environment, backup_data, created_at, created_by)
                     VALUES (?, ?, ?, NOW(), ?)";
 
-            $this->db->execute($sql, [
+            $this->db->query($sql, [
                 $section,
                 $environment,
                 json_encode($backupData),
@@ -380,7 +380,7 @@ class ConfigurationManager
                         ) t
                     )";
 
-            $this->db->execute($sql, [$section, $environment, $section, $environment]);
+            $this->db->query($sql, [$section, $environment, $section, $environment]);
         } catch (Exception $e) {
             $this->logger->warning('Failed to cleanup old configuration backups', [
                 'error' => $e->getMessage()
@@ -395,7 +395,7 @@ class ConfigurationManager
     {
         try {
             // Get backup data
-            $backup = $this->db->fetch(
+            $backup = $this->db->selectOne(
                 "SELECT * FROM configuration_backups WHERE id = ?",
                 [$backupId]
             );
@@ -410,7 +410,7 @@ class ConfigurationManager
 
             try {
                 // Delete current configuration
-                $this->db->execute(
+                $this->db->query(
                     "DELETE FROM configuration WHERE section = ? AND environment = ?",
                     [$backupData['section'], $backupData['environment']]
                 );
@@ -421,7 +421,7 @@ class ConfigurationManager
                             (section, config_key, config_value, is_sensitive, environment, created_at, updated_at, updated_by)
                             VALUES (?, ?, ?, ?, ?, NOW(), NOW(), ?)";
 
-                    $this->db->execute($sql, [
+                    $this->db->query($sql, [
                         $backupData['section'],
                         $config['config_key'],
                         $config['config_value'],
@@ -471,7 +471,7 @@ class ConfigurationManager
 
             $sql .= " ORDER BY created_at DESC";
 
-            return $this->db->fetchAll($sql, $params);
+            return $this->db->select($sql, $params);
         } catch (Exception $e) {
             $this->logger->error('Failed to get configuration backups', [
                 'error' => $e->getMessage()
@@ -581,7 +581,7 @@ class ConfigurationManager
                     ORDER BY updated_at DESC
                     LIMIT ?";
 
-            $results = $this->db->fetchAll($sql, [$section, $key, $limit]);
+            $results = $this->db->select($sql, [$section, $key, $limit]);
 
             return array_map(function($result) {
                 return [

@@ -44,7 +44,7 @@ class BuildingComplianceManager
                     $dueDate
                 ];
 
-                if (!$this->db->execute($sql, $params)) {
+                if (!$this->db->query($sql, $params)) {
                     return false;
                 }
             }
@@ -127,7 +127,7 @@ class BuildingComplianceManager
 
             $sql .= " ORDER BY due_date ASC";
 
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             return [
                 'success' => true,
@@ -150,7 +150,7 @@ class BuildingComplianceManager
     {
         try {
             $sql = "SELECT * FROM building_compliance WHERE id = ?";
-            return $this->db->fetch($sql, [$complianceId]);
+            return $this->db->selectOne($sql, [$complianceId]);
         } catch (Exception $e) {
             error_log("Error getting compliance requirement: " . $e->getMessage());
             return null;
@@ -179,7 +179,7 @@ class BuildingComplianceManager
             $params[] = $complianceId;
 
             $sql = "UPDATE building_compliance SET " . implode(', ', $setParts) . " WHERE id = ?";
-            return $this->db->execute($sql, $params);
+            return $this->db->query($sql, $params);
         } catch (Exception $e) {
             error_log("Error updating compliance: " . $e->getMessage());
             return false;
@@ -197,7 +197,7 @@ class BuildingComplianceManager
                     AND due_date < CURDATE()
                     ORDER BY due_date ASC";
 
-            $results = $this->db->fetchAll($sql);
+            $results = $this->db->select($sql);
 
             return [
                 'success' => true,
@@ -224,7 +224,7 @@ class BuildingComplianceManager
                     AND due_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL ? DAY)
                     ORDER BY due_date ASC";
 
-            $results = $this->db->fetchAll($sql, [$daysAhead]);
+            $results = $this->db->select($sql, [$daysAhead]);
 
             return [
                 'success' => true,
@@ -308,7 +308,7 @@ class BuildingComplianceManager
             $sql .= " GROUP BY requirement_type, status, DATE_FORMAT(created_at, '%Y-%m')
                      ORDER BY month DESC, requirement_type";
 
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Calculate compliance rates
             $complianceStats = $this->calculateComplianceStats($results);
@@ -513,7 +513,7 @@ class BuildingComplianceManager
                     FROM building_compliance
                     WHERE application_id = ?";
 
-            $result = $this->db->fetch($sql, [$applicationId]);
+            $result = $this->db->selectOne($sql, [$applicationId]);
 
             if ($result) {
                 $result['compliance_percentage'] = $result['total_requirements'] > 0
@@ -584,7 +584,7 @@ class BuildingComplianceManager
     {
         try {
             $sql = "SELECT * FROM building_consent_applications WHERE application_id = ?";
-            return $this->db->fetch($sql, [$applicationId]);
+            return $this->db->selectOne($sql, [$applicationId]);
         } catch (Exception $e) {
             error_log("Error getting application: " . $e->getMessage());
             return null;

@@ -257,7 +257,7 @@ class BuildingConsentApplicationManager
     {
         try {
             $sql = "SELECT * FROM building_consent_applications WHERE application_id = ?";
-            $result = $this->db->fetch($sql, [$applicationId]);
+            $result = $this->db->selectOne($sql, [$applicationId]);
 
             if ($result) {
                 $result['documents'] = json_decode($result['documents'], true);
@@ -298,7 +298,7 @@ class BuildingConsentApplicationManager
 
             $sql .= " ORDER BY created_at DESC";
 
-            $results = $this->db->fetchAll($sql, $params);
+            $results = $this->db->select($sql, $params);
 
             // Decode JSON fields
             foreach ($results as &$result) {
@@ -343,7 +343,7 @@ class BuildingConsentApplicationManager
             $params[] = $applicationId;
 
             $sql = "UPDATE building_consent_applications SET " . implode(', ', $setParts) . " WHERE application_id = ?";
-            return $this->db->execute($sql, $params);
+            return $this->db->query($sql, $params);
         } catch (Exception $e) {
             error_log("Error updating application: " . $e->getMessage());
             return false;
@@ -460,7 +460,7 @@ class BuildingConsentApplicationManager
                 $application['notes']
             ];
 
-            return $this->db->execute($sql, $params);
+            return $this->db->query($sql, $params);
         } catch (Exception $e) {
             error_log("Error saving building consent application: " . $e->getMessage());
             return false;
@@ -474,7 +474,7 @@ class BuildingConsentApplicationManager
     {
         try {
             $sql = "UPDATE building_consent_applications SET status = ? WHERE application_id = ?";
-            return $this->db->execute($sql, [$status, $applicationId]);
+            return $this->db->query($sql, [$status, $applicationId]);
         } catch (Exception $e) {
             error_log("Error updating application status: " . $e->getMessage());
             return false;
@@ -488,7 +488,7 @@ class BuildingConsentApplicationManager
     {
         try {
             $sql = "UPDATE building_consent_applications SET lodgement_date = ? WHERE application_id = ?";
-            return $this->db->execute($sql, [$date, $applicationId]);
+            return $this->db->query($sql, [$date, $applicationId]);
         } catch (Exception $e) {
             error_log("Error updating application lodgement date: " . $e->getMessage());
             return false;
@@ -506,7 +506,7 @@ class BuildingConsentApplicationManager
             $updatedNotes = $currentNotes ? $currentNotes . "\n" . $newNote : $newNote;
 
             $sql = "UPDATE building_consent_applications SET notes = ? WHERE application_id = ?";
-            return $this->db->execute($sql, [$updatedNotes, $applicationId]);
+            return $this->db->query($sql, [$updatedNotes, $applicationId]);
         } catch (Exception $e) {
             error_log("Error adding application note: " . $e->getMessage());
             return false;
@@ -520,7 +520,7 @@ class BuildingConsentApplicationManager
     {
         try {
             $sql = "SELECT notes FROM building_consent_applications WHERE application_id = ?";
-            $result = $this->db->fetch($sql, [$applicationId]);
+            $result = $this->db->selectOne($sql, [$applicationId]);
 
             return $result ? $result['notes'] : null;
         } catch (Exception $e) {
