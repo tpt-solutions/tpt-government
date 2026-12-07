@@ -623,55 +623,6 @@ class TrafficParkingTest extends TestCase
     }
 
     /**
-     * Test environmental monitoring data recording
-     */
-    public function testEnvironmentalDataRecording(): void
-    {
-        $this->markTestSkipped('recordEnvironmentalData() is not implemented in TrafficParkingModule (todo.md, Traffic and Parking)');
-        $monitoringData = [
-            'site_id' => 'LANDFILL001',
-            'monitoring_type' => 'air_quality',
-            'sensor_id' => 'AQ001',
-            'reading_value' => 25.5,
-            'unit' => 'µg/m³',
-            'recorded_at' => '2024-12-15 14:30:00',
-            'recorded_by' => 'Environmental Officer',
-            'notes' => 'Normal air quality readings'
-        ];
-
-        $result = $this->module->recordEnvironmentalData($monitoringData);
-
-        $this->assertIsArray($result);
-        $this->assertArrayHasKey('success', $result);
-        $this->assertArrayHasKey('is_compliant', $result);
-        $this->assertArrayHasKey('threshold_min', $result);
-        $this->assertArrayHasKey('threshold_max', $result);
-    }
-
-    /**
-     * Test collection schedule retrieval
-     */
-    public function testGetCollectionSchedule(): void
-    {
-        $this->markTestSkipped('getCollectionSchedule() is not implemented in TrafficParkingModule (todo.md, Traffic and Parking)');
-        $customerId = 1;
-
-        $schedule = $this->module->getCollectionSchedule($customerId, [
-            'date_from' => '2024-01-01',
-            'date_to' => '2024-12-31'
-        ]);
-
-        $this->assertIsArray($schedule);
-        $this->assertArrayHasKey('customer_id', $schedule);
-        $this->assertArrayHasKey('services', $schedule);
-        $this->assertArrayHasKey('total_services', $schedule);
-
-        $this->assertEquals($customerId, $schedule['customer_id']);
-        $this->assertIsArray($schedule['services']);
-        $this->assertIsNumeric($schedule['total_services']);
-    }
-
-    /**
      * Test module cache functionality
      */
     public function testModuleCache(): void
@@ -778,11 +729,26 @@ class TrafficParkingTest extends TestCase
     }
 
     /**
+     * Regression: the points insert omitted driver_name, which is NOT NULL, so the insert
+     * failed inside a try/catch and the points were silently dropped.
+     */
+    public function testTrafficTicketAddsDriverPoints(): void
+    {
+        $created = $this->module->createTrafficTicket($this->testData['valid_ticket']);
+        $this->assertTrue($created['success']);
+
+        $points = $this->module->getDriverPoints('ABC123');
+
+        $this->assertTrue($points['success']);
+        $this->assertSame(2, (int) $points['data']['total_points']); // SPD001 is worth 2 points
+        $this->assertSame('active', $points['data']['status']);
+    }
+
+    /**
      * Test notification templates
      */
     public function testNotificationTemplates(): void
     {
-        $this->markTestSkipped('getNotifications() is not implemented in TrafficParkingModule (todo.md, Traffic and Parking)');
         $notifications = $this->module->getNotifications();
 
         $this->assertIsArray($notifications);

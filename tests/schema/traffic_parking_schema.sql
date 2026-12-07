@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS ticket_appeals (
 CREATE TABLE IF NOT EXISTS driver_license_points (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     license_number TEXT NOT NULL,
-    driver_name TEXT NOT NULL,
+    driver_name TEXT,
     total_points INTEGER DEFAULT 0,
     suspension_threshold INTEGER DEFAULT 12,
     last_violation_date TEXT,

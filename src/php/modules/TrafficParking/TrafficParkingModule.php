@@ -130,7 +130,9 @@ class TrafficParkingModule extends ServiceModule
         'driver_license_points' => [
             'id' => 'INT PRIMARY KEY AUTO_INCREMENT',
             'license_number' => 'VARCHAR(20) NOT NULL',
-            'driver_name' => 'VARCHAR(100) NOT NULL',
+            // Nullable: a ticket carries the plate, not the driver's name, and points are
+            // recorded against the plate.
+            'driver_name' => 'VARCHAR(100) NULL',
             'total_points' => 'INT DEFAULT 0',
             'suspension_threshold' => 'INT DEFAULT 12',
             'last_violation_date' => 'DATETIME NULL',
@@ -1605,6 +1607,14 @@ class TrafficParkingModule extends ServiceModule
             'success' => true,
             'data' => $pointsData
         ];
+    }
+
+    /**
+     * Notification templates for this module.
+     */
+    public function getNotifications(): array
+    {
+        return $this->notifications;
     }
 
     /**
