@@ -6,6 +6,7 @@
 namespace Core\Services;
 
 use Core\Database;
+
 use Core\Analytics\DataWarehouse;
 
 class UserBehaviorTracker
@@ -16,7 +17,7 @@ class UserBehaviorTracker
 
     public function __construct()
     {
-        $this->database = new Database();
+        $this->database = Database::getInstance();
         $this->dataWarehouse = new DataWarehouse();
         $this->eventTrackingConfig = [
             'page_views',

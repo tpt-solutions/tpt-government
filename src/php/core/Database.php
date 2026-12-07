@@ -87,6 +87,33 @@ class Database
     }
 
     /**
+     * Shared instance for code that has no container (modules, services).
+     *
+     * Built from config/database.php, which reads DB_* from the environment.
+     * Connection is made on first query, not here.
+     */
+    private static ?self $sharedInstance = null;
+
+    public static function getInstance(): self
+    {
+        if (self::$sharedInstance === null) {
+            $configFile = (defined('CONFIG_PATH') ? CONFIG_PATH : dirname(__DIR__, 3) . '/config') . '/database.php';
+            $config = is_file($configFile) ? require $configFile : [];
+            self::$sharedInstance = new self(is_array($config) ? $config : []);
+        }
+
+        return self::$sharedInstance;
+    }
+
+    /**
+     * Replace the shared instance (tests, or code that builds its own connection).
+     */
+    public static function setInstance(?self $database): void
+    {
+        self::$sharedInstance = $database;
+    }
+
+    /**
      * PDO options for a connection: exceptions on error, emulation off.
      *
      * array_replace() is used, not array_merge(): array_merge() renumbers integer
@@ -224,6 +251,48 @@ class Database
         $stmt = $this->query($query, $params);
         $result = $stmt->fetch(\PDO::FETCH_ASSOC);
         return $result ?: null;
+    }
+
+    /**
+     * PDO-style alias for selectOne(). Modules were written against PDO's names;
+     * new code should call selectOne().
+     */
+    public function fetch(string $query, array $params = []): ?array
+    {
+        return $this->selectOne($query, $params);
+    }
+
+    /**
+     * PDO-style alias for select(). New code should call select().
+     */
+    public function fetchAll(string $query, array $params = []): array
+    {
+        return $this->select($query, $params);
+    }
+
+    /**
+     * PDO-style alias for query(), which executes a statement and returns it.
+     */
+    public function execute(string $query, array $params = []): \PDOStatement
+    {
+        return $this->query($query, $params);
+    }
+
+    /**
+     * Prepare a statement on the underlying connection. Parameters bound through
+     * the returned statement's execute() are not normalised (see normalizeParams).
+     */
+    public function prepare(string $query): \PDOStatement
+    {
+        return $this->getPdo()->prepare($query);
+    }
+
+    /**
+     * Execute a statement without parameters and return the affected row count.
+     */
+    public function exec(string $query): int|false
+    {
+        return $this->getPdo()->exec($query);
     }
 
     /**

@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class SmallBusinessDevelopmentModule extends ServiceModule {
-    private $db;
-    private $config;
+class SmallBusinessDevelopmentModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS business_incubators (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -619,7 +619,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup business incubation workflow
         $incubationWorkflow = [
             'name' => 'Business Incubation Application Process',
@@ -710,7 +710,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/microfinance_workflow.json', json_encode($microfinanceWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/incubation_applications',
             __DIR__ . '/uploads/microfinance_applications',
@@ -728,7 +728,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'event_registrations',
             'business_networking_events',
@@ -1165,7 +1165,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
     }
 
     // Validation Methods
-    private function validateIncubatorData($data) {
+    protected function validateIncubatorData($data) {
         if (empty($data['incubator_name'])) {
             throw new Exception('Incubator name is required');
         }
@@ -1184,7 +1184,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateIncubationApplicationData($data) {
+    protected function validateIncubationApplicationData($data) {
         if (empty($data['incubator_id'])) {
             throw new Exception('Incubator ID is required');
         }
@@ -1202,7 +1202,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateMicrofinanceProgramData($data) {
+    protected function validateMicrofinanceProgramData($data) {
         if (empty($data['program_name'])) {
             throw new Exception('Program name is required');
         }
@@ -1215,7 +1215,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateMicrofinanceApplicationData($data) {
+    protected function validateMicrofinanceApplicationData($data) {
         if (empty($data['program_id'])) {
             throw new Exception('Program ID is required');
         }
@@ -1233,7 +1233,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateTrainingData($data) {
+    protected function validateTrainingData($data) {
         if (empty($data['training_name'])) {
             throw new Exception('Training name is required');
         }
@@ -1249,7 +1249,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateTrainingEnrollmentData($data) {
+    protected function validateTrainingEnrollmentData($data) {
         if (empty($data['training_id'])) {
             throw new Exception('Training ID is required');
         }
@@ -1267,7 +1267,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateMentorshipData($data) {
+    protected function validateMentorshipData($data) {
         if (empty($data['mentor_id'])) {
             throw new Exception('Mentor ID is required');
         }
@@ -1282,7 +1282,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateGrantData($data) {
+    protected function validateGrantData($data) {
         if (empty($data['grant_name'])) {
             throw new Exception('Grant name is required');
         }
@@ -1296,7 +1296,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateGrantApplicationData($data) {
+    protected function validateGrantApplicationData($data) {
         if (empty($data['grant_id'])) {
             throw new Exception('Grant ID is required');
         }
@@ -1314,7 +1314,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateEventData($data) {
+    protected function validateEventData($data) {
         if (empty($data['event_name'])) {
             throw new Exception('Event name is required');
         }
@@ -1329,7 +1329,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateEventRegistrationData($data) {
+    protected function validateEventRegistrationData($data) {
         if (empty($data['event_id'])) {
             throw new Exception('Event ID is required');
         }
@@ -1348,47 +1348,47 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
     }
 
     // Code Generation Methods
-    private function generateIncubatorCode() {
+    protected function generateIncubatorCode() {
         return 'INC-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateResidentCode() {
+    protected function generateResidentCode() {
         return 'RES-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateMicrofinanceProgramCode() {
+    protected function generateMicrofinanceProgramCode() {
         return 'MFP-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateMicrofinanceApplicationNumber() {
+    protected function generateMicrofinanceApplicationNumber() {
         return 'MFA-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateTrainingCode() {
+    protected function generateTrainingCode() {
         return 'TRN-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateEnrollmentCode() {
+    protected function generateEnrollmentCode() {
         return 'ENR-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateMentorshipCode() {
+    protected function generateMentorshipCode() {
         return 'MEN-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateGrantCode() {
+    protected function generateGrantCode() {
         return 'GRT-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateGrantApplicationNumber() {
+    protected function generateGrantApplicationNumber() {
         return 'GRA-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateEventCode() {
+    protected function generateEventCode() {
         return 'EVT-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateRegistrationCode() {
+    protected function generateRegistrationCode() {
         return 'REG-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
@@ -1608,7 +1608,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
     }
 
     // Configuration loading
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module_config.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);
@@ -1673,7 +1673,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         }
     }
 
-    public function exportData($type, $format = 'csv') {
+    public function exportDataset($type, $format = 'csv') {
         try {
             $data = [];
 
@@ -1713,7 +1713,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function exportToCSV($data, $type) {
+    protected function exportToCSV($data, $type) {
         if (empty($data)) {
             return ['success' => false, 'error' => 'No data to export'];
         }
@@ -1745,7 +1745,7 @@ class SmallBusinessDevelopmentModule extends ServiceModule {
         ];
     }
 
-    private function exportToJSON($data, $type) {
+    protected function exportToJSON($data, $type) {
         $filename = $type . '_export_' . date('Y-m-d_H-i-s') . '.json';
         $filepath = __DIR__ . '/exports/' . $filename;
 

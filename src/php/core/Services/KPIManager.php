@@ -6,6 +6,7 @@
 namespace Core\Services;
 
 use Core\Database;
+
 use Core\Config\KPIDefinitions;
 
 class KPIManager
@@ -16,7 +17,7 @@ class KPIManager
 
     public function __construct()
     {
-        $this->database = new Database();
+        $this->database = Database::getInstance();
         $this->kpis = [];
         $this->kpiDefinitions = KPIDefinitions::getDefinitions();
         $this->initializeKPIs();

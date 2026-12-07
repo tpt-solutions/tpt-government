@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class TourismCultureModule extends ServiceModule {
-    private $db;
-    private $config;
+class TourismCultureModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -32,19 +32,19 @@ class TourismCultureModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS tourism_business_registrations (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -496,7 +496,7 @@ class TourismCultureModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup tourism business registration workflow
         $registrationWorkflow = [
             'name' => 'Tourism Business Registration Process',
@@ -575,7 +575,7 @@ class TourismCultureModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/grant_workflow.json', json_encode($grantWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/business_docs',
             __DIR__ . '/uploads/heritage_photos',
@@ -592,7 +592,7 @@ class TourismCultureModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'cultural_education_programs',
             'tourism_statistics',
@@ -980,7 +980,7 @@ class TourismCultureModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateBusinessRegistrationData($data) {
+    protected function validateBusinessRegistrationData($data) {
         $required = [
             'business_owner_id', 'business_name', 'business_type',
             'contact_person', 'phone', 'email', 'address', 'city', 'created_by'
@@ -993,7 +993,7 @@ class TourismCultureModule extends ServiceModule {
         }
     }
 
-    private function validatePermitApplicationData($data) {
+    protected function validatePermitApplicationData($data) {
         $required = ['business_id', 'permit_type', 'application_date', 'created_by'];
 
         foreach ($required as $field) {
@@ -1003,7 +1003,7 @@ class TourismCultureModule extends ServiceModule {
         }
     }
 
-    private function validateHeritageSiteData($data) {
+    protected function validateHeritageSiteData($data) {
         $required = [
             'site_name', 'site_type', 'address', 'city', 'description', 'created_by'
         ];
@@ -1015,7 +1015,7 @@ class TourismCultureModule extends ServiceModule {
         }
     }
 
-    private function validateArtsProgramData($data) {
+    protected function validateArtsProgramData($data) {
         $required = ['program_name', 'program_type', 'created_by'];
 
         foreach ($required as $field) {
@@ -1025,7 +1025,7 @@ class TourismCultureModule extends ServiceModule {
         }
     }
 
-    private function validateTourismEventData($data) {
+    protected function validateTourismEventData($data) {
         $required = [
             'event_name', 'event_type', 'start_date', 'address',
             'city', 'organizer_name', 'created_by'
@@ -1038,7 +1038,7 @@ class TourismCultureModule extends ServiceModule {
         }
     }
 
-    private function validateGrantApplicationData($data) {
+    protected function validateGrantApplicationData($data) {
         $required = [
             'applicant_id', 'grant_type', 'application_date',
             'project_title', 'project_description', 'requested_amount', 'created_by'
@@ -1051,7 +1051,7 @@ class TourismCultureModule extends ServiceModule {
         }
     }
 
-    private function validateTourismStatisticsData($data) {
+    protected function validateTourismStatisticsData($data) {
         $required = ['year', 'period_type'];
 
         foreach ($required as $field) {
@@ -1061,65 +1061,65 @@ class TourismCultureModule extends ServiceModule {
         }
     }
 
-    private function generateRegistrationNumber() {
+    protected function generateRegistrationNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "TOUR{$date}{$random}";
     }
 
-    private function generatePermitNumber() {
+    protected function generatePermitNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "TPMT{$date}{$random}";
     }
 
-    private function generateSiteCode() {
+    protected function generateSiteCode() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 4));
         return "HER{$date}{$random}";
     }
 
-    private function generateProgramCode() {
+    protected function generateProgramCode() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "ART{$date}{$random}";
     }
 
-    private function generateEventCode() {
+    protected function generateEventCode() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "EVT{$date}{$random}";
     }
 
-    private function generateGrantNumber() {
+    protected function generateGrantNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "GRANT{$date}{$random}";
     }
 
-    private function generateStatisticsId() {
+    protected function generateStatisticsId() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "STAT{$date}{$random}";
     }
 
-    private function hasAccessToBusinessRecord($business, $userId) {
+    protected function hasAccessToBusinessRecord($business, $userId) {
         // Check if user is the business owner or has administrative access
         // This would integrate with the identity services module
         return true; // Simplified for now
     }
 
-    private function getBusinessPermits($businessId) {
+    protected function getBusinessPermits($businessId) {
         $sql = "SELECT * FROM tourism_permits WHERE business_id = ? ORDER BY application_date DESC";
         return $this->db->fetchAll($sql, [$businessId]);
     }
 
-    private function getBusinessGrants($businessId) {
+    protected function getBusinessGrants($businessId) {
         $sql = "SELECT * FROM cultural_grants_funding WHERE applicant_id = ? ORDER BY application_date DESC";
         return $this->db->fetchAll($sql, [$businessId]);
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

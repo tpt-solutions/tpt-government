@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class CommunityDevelopmentModule extends ServiceModule {
-    private $db;
-    private $config;
+class CommunityDevelopmentModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class CommunityDevelopmentModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS community_development_projects (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -505,7 +505,7 @@ class CommunityDevelopmentModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup community development project workflow
         $projectWorkflow = [
             'name' => 'Community Development Project Process',
@@ -591,7 +591,7 @@ class CommunityDevelopmentModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/grant_workflow.json', json_encode($grantWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/project_docs',
             __DIR__ . '/uploads/grant_applications',
@@ -608,7 +608,7 @@ class CommunityDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'community_volunteer_programs',
             'community_impact_assessments',
@@ -1012,7 +1012,7 @@ class CommunityDevelopmentModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateProjectData($data) {
+    protected function validateProjectData($data) {
         $required = [
             'project_title', 'project_description', 'project_type',
             'address', 'city', 'total_budget', 'created_by'
@@ -1025,7 +1025,7 @@ class CommunityDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateGrantProgramData($data) {
+    protected function validateGrantProgramData($data) {
         $required = [
             'grant_title', 'grant_type', 'application_start_date',
             'application_deadline', 'total_funding_available', 'created_by'
@@ -1038,7 +1038,7 @@ class CommunityDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateGrantApplicationData($data) {
+    protected function validateGrantApplicationData($data) {
         $required = [
             'grant_id', 'applicant_id', 'contact_person', 'contact_phone',
             'contact_email', 'project_title', 'project_description',
@@ -1052,7 +1052,7 @@ class CommunityDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validatePermitApplicationData($data) {
+    protected function validatePermitApplicationData($data) {
         $required = ['project_id', 'permit_type', 'application_date', 'created_by'];
 
         foreach ($required as $field) {
@@ -1062,7 +1062,7 @@ class CommunityDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validatePartnershipData($data) {
+    protected function validatePartnershipData($data) {
         $required = [
             'partnership_name', 'partnership_type', 'lead_partner',
             'partner_organizations', 'agreement_start_date', 'created_by'
@@ -1075,7 +1075,7 @@ class CommunityDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateCapacityBuildingData($data) {
+    protected function validateCapacityBuildingData($data) {
         $required = ['program_name', 'program_type', 'created_by'];
 
         foreach ($required as $field) {
@@ -1085,7 +1085,7 @@ class CommunityDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateImpactAssessmentData($data) {
+    protected function validateImpactAssessmentData($data) {
         $required = ['project_id', 'assessment_date', 'created_by'];
 
         foreach ($required as $field) {
@@ -1095,7 +1095,7 @@ class CommunityDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function validateVolunteerProgramData($data) {
+    protected function validateVolunteerProgramData($data) {
         $required = ['program_name', 'program_type', 'created_by'];
 
         foreach ($required as $field) {
@@ -1105,71 +1105,71 @@ class CommunityDevelopmentModule extends ServiceModule {
         }
     }
 
-    private function generateProjectNumber() {
+    protected function generateProjectNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CDP{$date}{$random}";
     }
 
-    private function generateGrantNumber() {
+    protected function generateGrantNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CGP{$date}{$random}";
     }
 
-    private function generateApplicationNumber() {
+    protected function generateApplicationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CGA{$date}{$random}";
     }
 
-    private function generatePermitNumber() {
+    protected function generatePermitNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CDP{$date}{$random}";
     }
 
-    private function generatePartnershipNumber() {
+    protected function generatePartnershipNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CPT{$date}{$random}";
     }
 
-    private function generateProgramNumber() {
+    protected function generateProgramNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CCB{$date}{$random}";
     }
 
-    private function generateAssessmentNumber() {
+    protected function generateAssessmentNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CIA{$date}{$random}";
     }
 
-    private function generateVolunteerProgramNumber() {
+    protected function generateVolunteerProgramNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CVP{$date}{$random}";
     }
 
-    private function hasAccessToProject($project, $userId) {
+    protected function hasAccessToProject($project, $userId) {
         // Check if user is the project manager or has administrative access
         // This would integrate with the identity services module
         return true; // Simplified for now
     }
 
-    private function getProjectPermits($projectId) {
+    protected function getProjectPermits($projectId) {
         $sql = "SELECT * FROM community_development_permits WHERE project_id = ? ORDER BY application_date DESC";
         return $this->db->fetchAll($sql, [$projectId]);
     }
 
-    private function getProjectAssessments($projectId) {
+    protected function getProjectAssessments($projectId) {
         $sql = "SELECT * FROM community_impact_assessments WHERE project_id = ? ORDER BY assessment_date DESC";
         return $this->db->fetchAll($sql, [$projectId]);
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

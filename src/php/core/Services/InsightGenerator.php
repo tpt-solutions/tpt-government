@@ -7,6 +7,7 @@ namespace Core\Services;
 
 use Core\Database;
 
+
 class InsightGenerator
 {
     private Database $database;
@@ -14,7 +15,7 @@ class InsightGenerator
 
     public function __construct()
     {
-        $this->database = new Database();
+        $this->database = Database::getInstance();
         $this->insights = [];
     }
 

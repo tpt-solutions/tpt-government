@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class SeniorCitizenModule extends ServiceModule {
-    private $db;
-    private $config;
+class SeniorCitizenModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class SeniorCitizenModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS senior_citizen_registrations (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -484,7 +484,7 @@ class SeniorCitizenModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup senior citizen registration workflow
         $registrationWorkflow = [
             'name' => 'Senior Citizen Registration Process',
@@ -561,7 +561,7 @@ class SeniorCitizenModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/pension_workflow.json', json_encode($pensionWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/medical_records',
             __DIR__ . '/uploads/financial_docs',
@@ -578,7 +578,7 @@ class SeniorCitizenModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'senior_legal_services',
             'senior_financial_assistance',
@@ -890,7 +890,7 @@ class SeniorCitizenModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateSeniorRegistrationData($data) {
+    protected function validateSeniorRegistrationData($data) {
         $required = [
             'user_id', 'first_name', 'last_name', 'date_of_birth',
             'gender', 'email', 'phone', 'address', 'emergency_contact_name',
@@ -913,7 +913,7 @@ class SeniorCitizenModule extends ServiceModule {
         }
     }
 
-    private function validatePensionApplicationData($data) {
+    protected function validatePensionApplicationData($data) {
         $required = ['senior_id', 'pension_type', 'application_date', 'created_by'];
 
         foreach ($required as $field) {
@@ -923,7 +923,7 @@ class SeniorCitizenModule extends ServiceModule {
         }
     }
 
-    private function validateCareServiceData($data) {
+    protected function validateCareServiceData($data) {
         $required = ['senior_id', 'service_type', 'requested_date', 'created_by'];
 
         foreach ($required as $field) {
@@ -933,7 +933,7 @@ class SeniorCitizenModule extends ServiceModule {
         }
     }
 
-    private function validateHealthMonitoringData($data) {
+    protected function validateHealthMonitoringData($data) {
         $required = ['senior_id', 'assessment_date', 'assessor_name', 'created_by'];
 
         foreach ($required as $field) {
@@ -943,7 +943,7 @@ class SeniorCitizenModule extends ServiceModule {
         }
     }
 
-    private function validateSocialActivityData($data) {
+    protected function validateSocialActivityData($data) {
         $required = ['senior_id', 'activity_type', 'activity_name', 'start_date', 'created_by'];
 
         foreach ($required as $field) {
@@ -953,7 +953,7 @@ class SeniorCitizenModule extends ServiceModule {
         }
     }
 
-    private function validateFinancialAssistanceData($data) {
+    protected function validateFinancialAssistanceData($data) {
         $required = ['senior_id', 'assistance_type', 'application_date', 'monthly_income', 'monthly_expenses', 'requested_amount', 'created_by'];
 
         foreach ($required as $field) {
@@ -963,7 +963,7 @@ class SeniorCitizenModule extends ServiceModule {
         }
     }
 
-    private function validateEmergencyAlertData($data) {
+    protected function validateEmergencyAlertData($data) {
         $required = ['senior_id', 'alert_date', 'alert_time', 'alert_type', 'created_by'];
 
         foreach ($required as $field) {
@@ -973,90 +973,90 @@ class SeniorCitizenModule extends ServiceModule {
         }
     }
 
-    private function generateSeniorNumber() {
+    protected function generateSeniorNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "SEN{$date}{$random}";
     }
 
-    private function generatePensionApplicationNumber() {
+    protected function generatePensionApplicationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "PEN{$date}{$random}";
     }
 
-    private function generateCareServiceNumber() {
+    protected function generateCareServiceNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CAR{$date}{$random}";
     }
 
-    private function generateHealthMonitoringNumber() {
+    protected function generateHealthMonitoringNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "MON{$date}{$random}";
     }
 
-    private function generateSocialActivityNumber() {
+    protected function generateSocialActivityNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "ACT{$date}{$random}";
     }
 
-    private function generateFinancialAssistanceNumber() {
+    protected function generateFinancialAssistanceNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "FIN{$date}{$random}";
     }
 
-    private function generateEmergencyAlertNumber() {
+    protected function generateEmergencyAlertNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "ALT{$date}{$random}";
     }
 
-    private function hasAccessToSeniorRecord($senior, $userId) {
+    protected function hasAccessToSeniorRecord($senior, $userId) {
         // Check if user is the senior citizen, authorized representative, or has administrative access
         // This would integrate with the identity services module
         return true; // Simplified for now
     }
 
-    private function getSeniorPensionApplications($seniorId) {
+    protected function getSeniorPensionApplications($seniorId) {
         $sql = "SELECT * FROM senior_pension_applications WHERE senior_id = ? ORDER BY application_date DESC";
         return $this->db->fetchAll($sql, [$seniorId]);
     }
 
-    private function getSeniorCareServices($seniorId) {
+    protected function getSeniorCareServices($seniorId) {
         $sql = "SELECT * FROM senior_care_services WHERE senior_id = ? ORDER BY requested_date DESC";
         return $this->db->fetchAll($sql, [$seniorId]);
     }
 
-    private function getSeniorHealthMonitoring($seniorId) {
+    protected function getSeniorHealthMonitoring($seniorId) {
         $sql = "SELECT * FROM senior_health_monitoring WHERE senior_id = ? ORDER BY assessment_date DESC";
         return $this->db->fetchAll($sql, [$seniorId]);
     }
 
-    private function getSeniorSocialActivities($seniorId) {
+    protected function getSeniorSocialActivities($seniorId) {
         $sql = "SELECT * FROM senior_social_activities WHERE senior_id = ? ORDER BY start_date DESC";
         return $this->db->fetchAll($sql, [$seniorId]);
     }
 
-    private function getSeniorEmergencyAlerts($seniorId) {
+    protected function getSeniorEmergencyAlerts($seniorId) {
         $sql = "SELECT * FROM senior_emergency_alerts WHERE senior_id = ? ORDER BY alert_date DESC";
         return $this->db->fetchAll($sql, [$seniorId]);
     }
 
-    private function getSeniorFinancialAssistance($seniorId) {
+    protected function getSeniorFinancialAssistance($seniorId) {
         $sql = "SELECT * FROM senior_financial_assistance WHERE senior_id = ? ORDER BY application_date DESC";
         return $this->db->fetchAll($sql, [$seniorId]);
     }
 
-    private function getSeniorLegalServices($seniorId) {
+    protected function getSeniorLegalServices($seniorId) {
         $sql = "SELECT * FROM senior_legal_services WHERE senior_id = ? ORDER BY created_at DESC";
         return $this->db->fetchAll($sql, [$seniorId]);
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

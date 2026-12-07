@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class ExportPromotionModule extends ServiceModule {
-    private $db;
-    private $config;
+class ExportPromotionModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class ExportPromotionModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS export_opportunities (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -467,7 +467,7 @@ class ExportPromotionModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup export assistance application workflow
         $exportWorkflow = [
             'name' => 'Export Assistance Application Process',
@@ -532,7 +532,7 @@ class ExportPromotionModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/export_workflow.json', json_encode($exportWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/export_applications',
             __DIR__ . '/uploads/exporter_documents',
@@ -549,7 +549,7 @@ class ExportPromotionModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'export_impact_reports',
             'market_intelligence_reports',
@@ -883,7 +883,7 @@ class ExportPromotionModule extends ServiceModule {
     }
 
     // Validation Methods
-    private function validateOpportunityData($data) {
+    protected function validateOpportunityData($data) {
         if (empty($data['opportunity_name'])) {
             throw new Exception('Opportunity name is required');
         }
@@ -895,13 +895,13 @@ class ExportPromotionModule extends ServiceModule {
         }
     }
 
-    private function validateProgramData($data) {
+    protected function validateProgramData($data) {
         if (empty($data['program_name'])) {
             throw new Exception('Program name is required');
         }
     }
 
-    private function validateExporterData($data) {
+    protected function validateExporterData($data) {
         if (empty($data['company_name'])) {
             throw new Exception('Company name is required');
         }
@@ -916,7 +916,7 @@ class ExportPromotionModule extends ServiceModule {
         }
     }
 
-    private function validateApplicationData($data) {
+    protected function validateApplicationData($data) {
         if (empty($data['exporter_id'])) {
             throw new Exception('Exporter ID is required');
         }
@@ -928,7 +928,7 @@ class ExportPromotionModule extends ServiceModule {
         }
     }
 
-    private function validateMissionData($data) {
+    protected function validateMissionData($data) {
         if (empty($data['mission_name'])) {
             throw new Exception('Mission name is required');
         }
@@ -943,7 +943,7 @@ class ExportPromotionModule extends ServiceModule {
         }
     }
 
-    private function validateMissionRegistrationData($data) {
+    protected function validateMissionRegistrationData($data) {
         if (empty($data['mission_id'])) {
             throw new Exception('Mission ID is required');
         }
@@ -955,7 +955,7 @@ class ExportPromotionModule extends ServiceModule {
         }
     }
 
-    private function validateReportData($data) {
+    protected function validateReportData($data) {
         if (empty($data['report_title'])) {
             throw new Exception('Report title is required');
         }
@@ -967,7 +967,7 @@ class ExportPromotionModule extends ServiceModule {
         }
     }
 
-    private function validateImpactReportData($data) {
+    protected function validateImpactReportData($data) {
         if (empty($data['report_period'])) {
             throw new Exception('Report period is required');
         }
@@ -977,35 +977,35 @@ class ExportPromotionModule extends ServiceModule {
     }
 
     // Code Generation Methods
-    private function generateOpportunityCode() {
+    protected function generateOpportunityCode() {
         return 'OPP-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateProgramCode() {
+    protected function generateProgramCode() {
         return 'PRG-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateExporterCode() {
+    protected function generateExporterCode() {
         return 'EXP-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateApplicationNumber() {
+    protected function generateApplicationNumber() {
         return 'APP-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateMissionCode() {
+    protected function generateMissionCode() {
         return 'MSN-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateParticipantCode() {
+    protected function generateParticipantCode() {
         return 'PRT-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateReportCode() {
+    protected function generateReportCode() {
         return 'RPT-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateImpactReportCode() {
+    protected function generateImpactReportCode() {
         return 'IMP-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
@@ -1160,7 +1160,7 @@ class ExportPromotionModule extends ServiceModule {
         }
     }
 
-    private function calculateExportStatistics($year, $quarter, $period) {
+    protected function calculateExportStatistics($year, $quarter, $period) {
         $dateCondition = $this->buildDateCondition($year, $quarter, $period);
 
         $sql = "SELECT
@@ -1177,7 +1177,7 @@ class ExportPromotionModule extends ServiceModule {
         ];
     }
 
-    private function calculateProgramStatistics($year, $quarter, $period) {
+    protected function calculateProgramStatistics($year, $quarter, $period) {
         $dateCondition = $this->buildDateCondition($year, $quarter, $period);
 
         $sql = "SELECT
@@ -1199,7 +1199,7 @@ class ExportPromotionModule extends ServiceModule {
         ];
     }
 
-    private function calculateMissionStatistics($year, $quarter, $period) {
+    protected function calculateMissionStatistics($year, $quarter, $period) {
         $dateCondition = $this->buildDateCondition($year, $quarter, $period);
 
         $sql = "SELECT
@@ -1219,7 +1219,7 @@ class ExportPromotionModule extends ServiceModule {
         ];
     }
 
-    private function buildDateCondition($year, $quarter, $period) {
+    protected function buildDateCondition($year, $quarter, $period) {
         if ($period === 'annual') {
             return "AND YEAR(created_at) = {$year}";
         } else {
@@ -1229,7 +1229,7 @@ class ExportPromotionModule extends ServiceModule {
         }
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module_config.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

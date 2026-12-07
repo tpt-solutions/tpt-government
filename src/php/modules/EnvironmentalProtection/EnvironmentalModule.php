@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class EnvironmentalModule extends ServiceModule {
-    private $db;
-    private $config;
+class EnvironmentalModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class EnvironmentalModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS environmental_permits (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -492,7 +492,7 @@ class EnvironmentalModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup permit application workflow
         $permitWorkflow = [
             'name' => 'Environmental Permit Application Process',
@@ -580,7 +580,7 @@ class EnvironmentalModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/inspection_workflow.json', json_encode($inspectionWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/permit_applications',
             __DIR__ . '/uploads/inspection_reports',
@@ -597,7 +597,7 @@ class EnvironmentalModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'environmental_education_programs',
             'environmental_emergency_incidents',
@@ -913,7 +913,7 @@ class EnvironmentalModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validatePermitApplicationData($data) {
+    protected function validatePermitApplicationData($data) {
         $required = [
             'applicant_id', 'permit_type', 'permit_description',
             'contact_person', 'contact_phone', 'contact_email',
@@ -927,7 +927,7 @@ class EnvironmentalModule extends ServiceModule {
         }
     }
 
-    private function validateInspectionData($data) {
+    protected function validateInspectionData($data) {
         $required = [
             'inspection_date', 'inspector_name', 'created_by'
         ];
@@ -939,7 +939,7 @@ class EnvironmentalModule extends ServiceModule {
         }
     }
 
-    private function validateComplianceReportData($data) {
+    protected function validateComplianceReportData($data) {
         $required = [
             'permit_id', 'reporting_period_start', 'reporting_period_end',
             'submission_date', 'due_date', 'created_by'
@@ -952,7 +952,7 @@ class EnvironmentalModule extends ServiceModule {
         }
     }
 
-    private function validateViolationData($data) {
+    protected function validateViolationData($data) {
         $required = [
             'permit_id', 'violation_date', 'violation_type',
             'violation_description', 'created_by'
@@ -965,7 +965,7 @@ class EnvironmentalModule extends ServiceModule {
         }
     }
 
-    private function validateMonitoringStationData($data) {
+    protected function validateMonitoringStationData($data) {
         $required = [
             'station_name', 'latitude', 'longitude', 'address', 'station_type'
         ];
@@ -977,7 +977,7 @@ class EnvironmentalModule extends ServiceModule {
         }
     }
 
-    private function validateEmergencyIncidentData($data) {
+    protected function validateEmergencyIncidentData($data) {
         $required = [
             'incident_date', 'incident_time', 'incident_type',
             'location_description', 'incident_description', 'created_by'
@@ -990,64 +990,64 @@ class EnvironmentalModule extends ServiceModule {
         }
     }
 
-    private function generatePermitNumber() {
+    protected function generatePermitNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "ENV{$date}{$random}";
     }
 
-    private function generateInspectionNumber() {
+    protected function generateInspectionNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "INS{$date}{$random}";
     }
 
-    private function generateReportNumber() {
+    protected function generateReportNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "REP{$date}{$random}";
     }
 
-    private function generateViolationNumber() {
+    protected function generateViolationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "VIO{$date}{$random}";
     }
 
-    private function generateStationCode() {
+    protected function generateStationCode() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 4));
         return "STA{$date}{$random}";
     }
 
-    private function generateIncidentNumber() {
+    protected function generateIncidentNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "EMI{$date}{$random}";
     }
 
-    private function hasAccessToPermit($permit, $userId) {
+    protected function hasAccessToPermit($permit, $userId) {
         // Check if user is the applicant or has administrative access
         // This would integrate with the identity services module
         return true; // Simplified for now
     }
 
-    private function getPermitInspections($permitId) {
+    protected function getPermitInspections($permitId) {
         $sql = "SELECT * FROM environmental_inspections WHERE permit_id = ? ORDER BY inspection_date DESC";
         return $this->db->fetchAll($sql, [$permitId]);
     }
 
-    private function getPermitComplianceReports($permitId) {
+    protected function getPermitComplianceReports($permitId) {
         $sql = "SELECT * FROM environmental_compliance_reports WHERE permit_id = ? ORDER BY submission_date DESC";
         return $this->db->fetchAll($sql, [$permitId]);
     }
 
-    private function getPermitViolations($permitId) {
+    protected function getPermitViolations($permitId) {
         $sql = "SELECT * FROM environmental_violations WHERE permit_id = ? ORDER BY violation_date DESC";
         return $this->db->fetchAll($sql, [$permitId]);
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

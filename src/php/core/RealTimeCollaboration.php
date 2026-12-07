@@ -66,7 +66,7 @@ class RealTimeCollaboration
     public function __construct(array $config = [])
     {
         $this->config = array_merge($this->collaborationConfig, $config);
-        $this->database = new Database();
+        $this->database = \Core\Database::getInstance();
         $this->activeSessions = [];
         $this->collaborationRooms = [];
 

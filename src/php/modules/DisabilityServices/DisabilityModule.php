@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class DisabilityModule extends ServiceModule {
-    private $db;
-    private $config;
+class DisabilityModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class DisabilityModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS disability_registrations (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -448,7 +448,7 @@ class DisabilityModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup disability registration workflow
         $registrationWorkflow = [
             'name' => 'Disability Registration Process',
@@ -543,7 +543,7 @@ class DisabilityModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/benefits_workflow.json', json_encode($benefitsWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/medical_records',
             __DIR__ . '/uploads/assessments',
@@ -560,7 +560,7 @@ class DisabilityModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'disability_support_providers',
             'disability_training_programs',
@@ -833,7 +833,7 @@ class DisabilityModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateDisabilityRegistrationData($data) {
+    protected function validateDisabilityRegistrationData($data) {
         $required = [
             'user_id', 'first_name', 'last_name', 'date_of_birth',
             'gender', 'email', 'phone', 'address', 'primary_disability',
@@ -856,7 +856,7 @@ class DisabilityModule extends ServiceModule {
         }
     }
 
-    private function validateBenefitsApplicationData($data) {
+    protected function validateBenefitsApplicationData($data) {
         $required = ['registration_id', 'benefit_type', 'application_date', 'created_by'];
 
         foreach ($required as $field) {
@@ -866,7 +866,7 @@ class DisabilityModule extends ServiceModule {
         }
     }
 
-    private function validateAccessibilityRequestData($data) {
+    protected function validateAccessibilityRequestData($data) {
         $required = [
             'registration_id', 'request_type', 'request_date',
             'description', 'location_type', 'created_by'
@@ -879,7 +879,7 @@ class DisabilityModule extends ServiceModule {
         }
     }
 
-    private function validateServicePlanData($data) {
+    protected function validateServicePlanData($data) {
         $required = [
             'registration_id', 'plan_type', 'plan_start_date', 'created_by'
         ];
@@ -891,7 +891,7 @@ class DisabilityModule extends ServiceModule {
         }
     }
 
-    private function validateAssessmentData($data) {
+    protected function validateAssessmentData($data) {
         $required = [
             'registration_id', 'assessment_type', 'assessment_date',
             'assessor_name', 'created_by'
@@ -904,63 +904,63 @@ class DisabilityModule extends ServiceModule {
         }
     }
 
-    private function generateRegistrationNumber() {
+    protected function generateRegistrationNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "DIS{$date}{$random}";
     }
 
-    private function generateBenefitsApplicationNumber() {
+    protected function generateBenefitsApplicationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "BEN{$date}{$random}";
     }
 
-    private function generateAccessibilityRequestNumber() {
+    protected function generateAccessibilityRequestNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "ACC{$date}{$random}";
     }
 
-    private function generateServicePlanNumber() {
+    protected function generateServicePlanNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "PLAN{$date}{$random}";
     }
 
-    private function generateAssessmentNumber() {
+    protected function generateAssessmentNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "ASS{$date}{$random}";
     }
 
-    private function hasAccessToRegistration($registration, $userId) {
+    protected function hasAccessToRegistration($registration, $userId) {
         // Check if user is the registrant, authorized representative, or has administrative access
         // This would integrate with the identity services module
         return true; // Simplified for now
     }
 
-    private function getRegistrationAssessments($registrationId) {
+    protected function getRegistrationAssessments($registrationId) {
         $sql = "SELECT * FROM disability_assessments WHERE registration_id = ? ORDER BY assessment_date DESC";
         return $this->db->fetchAll($sql, [$registrationId]);
     }
 
-    private function getRegistrationBenefitsApplications($registrationId) {
+    protected function getRegistrationBenefitsApplications($registrationId) {
         $sql = "SELECT * FROM disability_benefits_applications WHERE registration_id = ? ORDER BY application_date DESC";
         return $this->db->fetchAll($sql, [$registrationId]);
     }
 
-    private function getRegistrationServicePlans($registrationId) {
+    protected function getRegistrationServicePlans($registrationId) {
         $sql = "SELECT * FROM disability_service_plans WHERE registration_id = ? ORDER BY plan_start_date DESC";
         return $this->db->fetchAll($sql, [$registrationId]);
     }
 
-    private function getRegistrationAccessibilityRequests($registrationId) {
+    protected function getRegistrationAccessibilityRequests($registrationId) {
         $sql = "SELECT * FROM disability_accessibility_requests WHERE registration_id = ? ORDER BY request_date DESC";
         return $this->db->fetchAll($sql, [$registrationId]);
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

@@ -5,8 +5,9 @@
 
 namespace Core\Services;
 
-use Core\Analytics\MLProcessor;
 use Core\Database;
+
+use Core\Analytics\MLProcessor;
 
 class PredictiveAnalyticsService
 {
@@ -17,7 +18,7 @@ class PredictiveAnalyticsService
     public function __construct()
     {
         $this->mlProcessor = new MLProcessor();
-        $this->database = new Database();
+        $this->database = Database::getInstance();
         $this->models = [];
         $this->initializeModels();
     }

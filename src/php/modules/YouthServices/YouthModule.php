@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class YouthModule extends ServiceModule {
-    private $db;
-    private $config;
+class YouthModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class YouthModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS youth_registrations (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -493,7 +493,7 @@ class YouthModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup youth registration workflow
         $registrationWorkflow = [
             'name' => 'Youth Registration Process',
@@ -573,7 +573,7 @@ class YouthModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/welfare_workflow.json', json_encode($welfareWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/medical_records',
             __DIR__ . '/uploads/school_records',
@@ -590,7 +590,7 @@ class YouthModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'youth_emergency_contacts',
             'youth_transitions',
@@ -963,7 +963,7 @@ class YouthModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateYouthRegistrationData($data) {
+    protected function validateYouthRegistrationData($data) {
         $required = [
             'first_name', 'last_name', 'date_of_birth', 'gender',
             'address', 'guardian_name', 'guardian_relationship', 'guardian_phone',
@@ -986,7 +986,7 @@ class YouthModule extends ServiceModule {
         }
     }
 
-    private function validateServicePlanData($data) {
+    protected function validateServicePlanData($data) {
         $required = ['youth_id', 'plan_type', 'plan_start_date', 'created_by'];
 
         foreach ($required as $field) {
@@ -996,7 +996,7 @@ class YouthModule extends ServiceModule {
         }
     }
 
-    private function validateProgramEnrollmentData($data) {
+    protected function validateProgramEnrollmentData($data) {
         $required = ['youth_id', 'program_type', 'program_name', 'enrollment_date', 'created_by'];
 
         foreach ($required as $field) {
@@ -1006,7 +1006,7 @@ class YouthModule extends ServiceModule {
         }
     }
 
-    private function validateIncidentReportData($data) {
+    protected function validateIncidentReportData($data) {
         $required = [
             'youth_id', 'incident_date', 'incident_location',
             'incident_type', 'incident_description', 'reported_by', 'created_by'
@@ -1019,7 +1019,7 @@ class YouthModule extends ServiceModule {
         }
     }
 
-    private function validateEducationalAssessmentData($data) {
+    protected function validateEducationalAssessmentData($data) {
         $required = ['youth_id', 'assessment_date', 'assessor_name', 'created_by'];
 
         foreach ($required as $field) {
@@ -1029,7 +1029,7 @@ class YouthModule extends ServiceModule {
         }
     }
 
-    private function validateFamilyContactData($data) {
+    protected function validateFamilyContactData($data) {
         $required = ['youth_id', 'contact_date', 'contact_type', 'created_by'];
 
         foreach ($required as $field) {
@@ -1039,7 +1039,7 @@ class YouthModule extends ServiceModule {
         }
     }
 
-    private function validateTransitionPlanData($data) {
+    protected function validateTransitionPlanData($data) {
         $required = ['youth_id', 'transition_type', 'transition_start_date', 'created_by'];
 
         foreach ($required as $field) {
@@ -1049,7 +1049,7 @@ class YouthModule extends ServiceModule {
         }
     }
 
-    private function validateEmergencyContactData($data) {
+    protected function validateEmergencyContactData($data) {
         $required = [
             'youth_id', 'emergency_date', 'emergency_time',
             'emergency_type', 'emergency_description', 'created_by'
@@ -1062,96 +1062,96 @@ class YouthModule extends ServiceModule {
         }
     }
 
-    private function generateYouthNumber() {
+    protected function generateYouthNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "YTH{$date}{$random}";
     }
 
-    private function generateServicePlanNumber() {
+    protected function generateServicePlanNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "PLAN{$date}{$random}";
     }
 
-    private function generateParticipationNumber() {
+    protected function generateParticipationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "PART{$date}{$random}";
     }
 
-    private function generateIncidentNumber() {
+    protected function generateIncidentNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "INC{$date}{$random}";
     }
 
-    private function generateAssessmentNumber() {
+    protected function generateAssessmentNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "ASS{$date}{$random}";
     }
 
-    private function generateContactNumber() {
+    protected function generateContactNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CON{$date}{$random}";
     }
 
-    private function generateTransitionNumber() {
+    protected function generateTransitionNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "TRN{$date}{$random}";
     }
 
-    private function generateEmergencyContactNumber() {
+    protected function generateEmergencyContactNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "EMG{$date}{$random}";
     }
 
-    private function hasAccessToYouthRecord($youth, $userId) {
+    protected function hasAccessToYouthRecord($youth, $userId) {
         // Check if user is the youth, guardian, authorized representative, or has administrative access
         // This would integrate with the identity services module
         return true; // Simplified for now
     }
 
-    private function getYouthServicePlans($youthId) {
+    protected function getYouthServicePlans($youthId) {
         $sql = "SELECT * FROM youth_service_plans WHERE youth_id = ? ORDER BY plan_start_date DESC";
         return $this->db->fetchAll($sql, [$youthId]);
     }
 
-    private function getYouthProgramParticipation($youthId) {
+    protected function getYouthProgramParticipation($youthId) {
         $sql = "SELECT * FROM youth_program_participation WHERE youth_id = ? ORDER BY enrollment_date DESC";
         return $this->db->fetchAll($sql, [$youthId]);
     }
 
-    private function getYouthIncidents($youthId) {
+    protected function getYouthIncidents($youthId) {
         $sql = "SELECT * FROM youth_incidents_reports WHERE youth_id = ? ORDER BY incident_date DESC";
         return $this->db->fetchAll($sql, [$youthId]);
     }
 
-    private function getYouthEducationalAssessments($youthId) {
+    protected function getYouthEducationalAssessments($youthId) {
         $sql = "SELECT * FROM youth_educational_assessments WHERE youth_id = ? ORDER BY assessment_date DESC";
         return $this->db->fetchAll($sql, [$youthId]);
     }
 
-    private function getYouthFamilyContacts($youthId) {
+    protected function getYouthFamilyContacts($youthId) {
         $sql = "SELECT * FROM youth_family_contacts WHERE youth_id = ? ORDER BY contact_date DESC";
         return $this->db->fetchAll($sql, [$youthId]);
     }
 
-    private function getYouthTransitions($youthId) {
+    protected function getYouthTransitions($youthId) {
         $sql = "SELECT * FROM youth_transitions WHERE youth_id = ? ORDER BY transition_start_date DESC";
         return $this->db->fetchAll($sql, [$youthId]);
     }
 
-    private function getYouthEmergencyContacts($youthId) {
+    protected function getYouthEmergencyContacts($youthId) {
         $sql = "SELECT * FROM youth_emergency_contacts WHERE youth_id = ? ORDER BY emergency_date DESC";
         return $this->db->fetchAll($sql, [$youthId]);
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

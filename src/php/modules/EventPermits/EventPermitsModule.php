@@ -10,15 +10,15 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class EventPermitsModule extends ServiceModule {
+class EventPermitsModule extends \Modules\ServiceModule {
     private Database $db;
-    private array $config;
+    protected array $config;
     private const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
     private const ALLOWED_FILE_TYPES = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png'];
 
     public function __construct(?Database $db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -37,19 +37,19 @@ class EventPermitsModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS event_permits (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -345,7 +345,7 @@ class EventPermitsModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup event permit application workflow
         $permitApplicationWorkflow = [
             'name' => 'Event Permit Application Workflow',
@@ -404,7 +404,7 @@ class EventPermitsModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/event_workflow.json', json_encode($permitApplicationWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/applications',
             __DIR__ . '/uploads/insurance',
@@ -422,7 +422,7 @@ class EventPermitsModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'event_permit_appeals',
             'event_public_notifications',
@@ -490,7 +490,7 @@ class EventPermitsModule extends ServiceModule {
     /**
      * Sanitize permit application data
      */
-    private function sanitizePermitApplicationData(array $data): array {
+    protected function sanitizePermitApplicationData(array $data): array {
         $sanitized = [];
 
         // Sanitize text fields
@@ -567,21 +567,21 @@ class EventPermitsModule extends ServiceModule {
     /**
      * Sanitize string input
      */
-    private function sanitizeString(string $input): string {
+    protected function sanitizeString(string $input): string {
         return trim(strip_tags($input));
     }
 
     /**
      * Sanitize phone number
      */
-    private function sanitizePhoneNumber(string $phone): string {
+    protected function sanitizePhoneNumber(string $phone): string {
         return preg_replace('/[^\d\s\-\+\(\)\.]/', '', $phone);
     }
 
     /**
      * Generate unique permit number
      */
-    private function generateUniquePermitNumber(): string {
+    protected function generateUniquePermitNumber(): string {
         do {
             $permitNumber = $this->generatePermitNumber();
             $exists = $this->db->query(
@@ -596,7 +596,7 @@ class EventPermitsModule extends ServiceModule {
     /**
      * Calculate application fees
      */
-    private function calculateApplicationFees(array $data): array {
+    protected function calculateApplicationFees(array $data): array {
         $baseFees = $this->config['default_fees'];
         $eventType = $data['event_type'] ?? 'private';
         $attendance = $data['expected_attendance'] ?? 0;
@@ -624,7 +624,7 @@ class EventPermitsModule extends ServiceModule {
     /**
      * Prepare permit data for insertion
      */
-    private function preparePermitData(array $data, string $permitNumber, array $fees, string $riskLevel): array {
+    protected function preparePermitData(array $data, string $permitNumber, array $fees, string $riskLevel): array {
         return [
             'permit_number' => $permitNumber,
             'applicant_id' => $data['applicant_id'] ?? null,
@@ -664,7 +664,7 @@ class EventPermitsModule extends ServiceModule {
     /**
      * Insert permit record into database
      */
-    private function insertPermitRecord(array $data): int {
+    protected function insertPermitRecord(array $data): int {
         $sql = "INSERT INTO event_permits (
             permit_number, applicant_id, event_name, event_description,
             event_type, event_category, event_date, event_start_time,
@@ -698,7 +698,7 @@ class EventPermitsModule extends ServiceModule {
     /**
      * Log permit creation
      */
-    private function logPermitCreation(int $permitId, array $data): void {
+    protected function logPermitCreation(int $permitId, array $data): void {
         // Implementation would integrate with AuditLogger
         // This is a placeholder for audit logging
         error_log("Permit created: ID {$permitId}, Event: {$data['event_name']}");
@@ -707,7 +707,7 @@ class EventPermitsModule extends ServiceModule {
     /**
      * Log errors
      */
-    private function logError(string $message, array $context = []): void {
+    protected function logError(string $message, array $context = []): void {
         error_log($message . ': ' . json_encode($context));
     }
 
@@ -981,7 +981,7 @@ class EventPermitsModule extends ServiceModule {
     }
 
     // Validation Methods
-    private function validatePermitApplicationData($data) {
+    protected function validatePermitApplicationData($data) {
         if (empty($data['event_name'])) {
             throw new Exception('Event name is required');
         }
@@ -1017,7 +1017,7 @@ class EventPermitsModule extends ServiceModule {
         }
     }
 
-    private function validateRiskAssessmentData($data) {
+    protected function validateRiskAssessmentData($data) {
         if (empty($data['risk_level'])) {
             throw new Exception('Risk level is required');
         }
@@ -1029,7 +1029,7 @@ class EventPermitsModule extends ServiceModule {
         }
     }
 
-    private function validatePermitRequirementData($data) {
+    protected function validatePermitRequirementData($data) {
         if (empty($data['event_type'])) {
             throw new Exception('Event type is required');
         }
@@ -1038,7 +1038,7 @@ class EventPermitsModule extends ServiceModule {
         }
     }
 
-    private function validateInspectionData($data) {
+    protected function validateInspectionData($data) {
         if (empty($data['permit_id'])) {
             throw new Exception('Permit ID is required');
         }
@@ -1047,13 +1047,13 @@ class EventPermitsModule extends ServiceModule {
         }
     }
 
-    private function validateInspectionResultsData($data) {
+    protected function validateInspectionResultsData($data) {
         if (empty($data['compliance_status'])) {
             throw new Exception('Compliance status is required');
         }
     }
 
-    private function validateNotificationData($data) {
+    protected function validateNotificationData($data) {
         if (empty($data['permit_id'])) {
             throw new Exception('Permit ID is required');
         }
@@ -1071,7 +1071,7 @@ class EventPermitsModule extends ServiceModule {
         }
     }
 
-    private function validateAppealData($data) {
+    protected function validateAppealData($data) {
         if (empty($data['permit_id'])) {
             throw new Exception('Permit ID is required');
         }
@@ -1083,7 +1083,7 @@ class EventPermitsModule extends ServiceModule {
         }
     }
 
-    private function validateViolationData($data) {
+    protected function validateViolationData($data) {
         if (empty($data['permit_id'])) {
             throw new Exception('Permit ID is required');
         }
@@ -1096,27 +1096,27 @@ class EventPermitsModule extends ServiceModule {
     }
 
     // Code Generation Methods
-    private function generatePermitNumber() {
+    protected function generatePermitNumber() {
         return 'EVT-' . date('Y') . '-' . str_pad(mt_rand(1, 99999), 5, '0', STR_PAD_LEFT);
     }
 
-    private function generateRequirementCode() {
+    protected function generateRequirementCode() {
         return 'REQ-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateInspectionCode() {
+    protected function generateInspectionCode() {
         return 'INSP-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateNotificationCode() {
+    protected function generateNotificationCode() {
         return 'NOTIF-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateAppealCode() {
+    protected function generateAppealCode() {
         return 'APPEAL-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateViolationCode() {
+    protected function generateViolationCode() {
         return 'VIOL-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
@@ -1276,7 +1276,7 @@ class EventPermitsModule extends ServiceModule {
         }
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module_config.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

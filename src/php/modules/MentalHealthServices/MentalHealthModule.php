@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class MentalHealthModule extends ServiceModule {
-    private $db;
-    private $config;
+class MentalHealthModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class MentalHealthModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS mental_health_clients (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -369,7 +369,7 @@ class MentalHealthModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup mental health service workflow
         $serviceWorkflow = [
             'name' => 'Mental Health Service Process',
@@ -453,7 +453,7 @@ class MentalHealthModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/crisis_workflow.json', json_encode($crisisWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/assessments',
             __DIR__ . '/uploads/treatment_plans',
@@ -470,7 +470,7 @@ class MentalHealthModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'mental_health_support_groups',
             'mental_health_hotlines',
@@ -709,7 +709,7 @@ class MentalHealthModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateClientRegistrationData($data) {
+    protected function validateClientRegistrationData($data) {
         $required = [
             'user_id', 'first_name', 'last_name', 'date_of_birth',
             'gender', 'email', 'phone', 'address', 'consent_to_treatment'
@@ -731,7 +731,7 @@ class MentalHealthModule extends ServiceModule {
         }
     }
 
-    private function validateAppointmentData($data) {
+    protected function validateAppointmentData($data) {
         $required = [
             'client_id', 'appointment_type', 'scheduled_date',
             'scheduled_time', 'location', 'provider_id'
@@ -752,7 +752,7 @@ class MentalHealthModule extends ServiceModule {
         }
     }
 
-    private function validateCrisisData($data) {
+    protected function validateCrisisData($data) {
         $required = ['caller_phone', 'crisis_type', 'severity_level', 'description'];
 
         foreach ($required as $field) {
@@ -762,7 +762,7 @@ class MentalHealthModule extends ServiceModule {
         }
     }
 
-    private function validateTreatmentPlanData($data) {
+    protected function validateTreatmentPlanData($data) {
         $required = [
             'client_id', 'plan_type', 'presenting_problems',
             'treatment_goals', 'primary_provider_id'
@@ -775,49 +775,49 @@ class MentalHealthModule extends ServiceModule {
         }
     }
 
-    private function generateClientNumber() {
+    protected function generateClientNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "MH{$date}{$random}";
     }
 
-    private function generateAppointmentNumber() {
+    protected function generateAppointmentNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "APPT{$date}{$random}";
     }
 
-    private function generateInterventionNumber() {
+    protected function generateInterventionNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CRISIS{$date}{$random}";
     }
 
-    private function generatePlanNumber() {
+    protected function generatePlanNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "PLAN{$date}{$random}";
     }
 
-    private function isProviderAvailable($providerId, $date, $time) {
+    protected function isProviderAvailable($providerId, $date, $time) {
         // This would check the provider's availability schedule
         // For now, return true
         return true;
     }
 
-    private function getProviderInfo($providerId) {
+    protected function getProviderInfo($providerId) {
         $sql = "SELECT CONCAT(first_name, ' ', last_name) as name, specialties as specialty
                 FROM mental_health_providers WHERE id = ?";
         return $this->db->fetch($sql, [$providerId]);
     }
 
-    private function triggerEmergencyResponse($interventionId) {
+    protected function triggerEmergencyResponse($interventionId) {
         // This would trigger emergency services, notifications, etc.
         // For now, just log the emergency
         error_log("Emergency response triggered for intervention ID: $interventionId");
     }
 
-    private function hasAccessToClientRecords($clientId, $userId) {
+    protected function hasAccessToClientRecords($clientId, $userId) {
         // Check if user is the client, their authorized representative, or a provider
         $sql = "SELECT COUNT(*) as count FROM mental_health_clients
                 WHERE id = ? AND (user_id = ? OR emergency_contact_phone = (
@@ -827,32 +827,32 @@ class MentalHealthModule extends ServiceModule {
         return $result['count'] > 0;
     }
 
-    private function getClientInfo($clientId) {
+    protected function getClientInfo($clientId) {
         $sql = "SELECT * FROM mental_health_clients WHERE id = ?";
         return $this->db->fetch($sql, [$clientId]);
     }
 
-    private function getClientAppointments($clientId) {
+    protected function getClientAppointments($clientId) {
         $sql = "SELECT * FROM mental_health_appointments WHERE client_id = ? ORDER BY scheduled_date DESC";
         return $this->db->fetchAll($sql, [$clientId]);
     }
 
-    private function getClientTreatmentPlans($clientId) {
+    protected function getClientTreatmentPlans($clientId) {
         $sql = "SELECT * FROM mental_health_treatment_plans WHERE client_id = ? ORDER BY start_date DESC";
         return $this->db->fetchAll($sql, [$clientId]);
     }
 
-    private function getClientCrisisInterventions($clientId) {
+    protected function getClientCrisisInterventions($clientId) {
         $sql = "SELECT * FROM mental_health_crisis_interventions WHERE client_id = ? ORDER BY intervention_start DESC";
         return $this->db->fetchAll($sql, [$clientId]);
     }
 
-    private function getSupportGroupInfo($groupId) {
+    protected function getSupportGroupInfo($groupId) {
         $sql = "SELECT * FROM mental_health_support_groups WHERE id = ?";
         return $this->db->fetch($sql, [$groupId]);
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

@@ -69,7 +69,7 @@ class PerformanceOptimizer
     public function __construct(array $config = [])
     {
         $this->config = array_merge($this->optimizationConfig, $config);
-        $this->database = new Database();
+        $this->database = \Core\Database::getInstance();
         $this->cache = new CacheManager();
         $this->cdn = new CDNManager();
         $this->metrics = [];

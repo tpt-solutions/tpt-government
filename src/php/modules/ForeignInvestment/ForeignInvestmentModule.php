@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class ForeignInvestmentModule extends ServiceModule {
-    private $db;
-    private $config;
+class ForeignInvestmentModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class ForeignInvestmentModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS investment_opportunities (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -536,7 +536,7 @@ class ForeignInvestmentModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup investment application workflow
         $investmentWorkflow = [
             'name' => 'Foreign Investment Application Process',
@@ -601,7 +601,7 @@ class ForeignInvestmentModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/investment_workflow.json', json_encode($investmentWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/investment_applications',
             __DIR__ . '/uploads/investor_documents',
@@ -618,7 +618,7 @@ class ForeignInvestmentModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'investment_impact_reports',
             'event_participants',
@@ -994,7 +994,7 @@ class ForeignInvestmentModule extends ServiceModule {
     }
 
     // Validation Methods
-    private function validateOpportunityData($data) {
+    protected function validateOpportunityData($data) {
         if (empty($data['opportunity_name'])) {
             throw new Exception('Opportunity name is required');
         }
@@ -1007,7 +1007,7 @@ class ForeignInvestmentModule extends ServiceModule {
         }
     }
 
-    private function validateIncentiveData($data) {
+    protected function validateIncentiveData($data) {
         if (empty($data['incentive_name'])) {
             throw new Exception('Incentive name is required');
         }
@@ -1021,7 +1021,7 @@ class ForeignInvestmentModule extends ServiceModule {
         }
     }
 
-    private function validateInvestorData($data) {
+    protected function validateInvestorData($data) {
         if (empty($data['company_name'])) {
             throw new Exception('Company name is required');
         }
@@ -1036,7 +1036,7 @@ class ForeignInvestmentModule extends ServiceModule {
         }
     }
 
-    private function validateApplicationData($data) {
+    protected function validateApplicationData($data) {
         if (empty($data['investor_id'])) {
             throw new Exception('Investor ID is required');
         }
@@ -1048,7 +1048,7 @@ class ForeignInvestmentModule extends ServiceModule {
         }
     }
 
-    private function validateAllocationData($data) {
+    protected function validateAllocationData($data) {
         if (empty($data['application_id'])) {
             throw new Exception('Application ID is required');
         }
@@ -1063,7 +1063,7 @@ class ForeignInvestmentModule extends ServiceModule {
         }
     }
 
-    private function validateMonitoringData($data) {
+    protected function validateMonitoringData($data) {
         if (empty($data['application_id'])) {
             throw new Exception('Application ID is required');
         }
@@ -1072,7 +1072,7 @@ class ForeignInvestmentModule extends ServiceModule {
         }
     }
 
-    private function validateEventData($data) {
+    protected function validateEventData($data) {
         if (empty($data['event_name'])) {
             throw new Exception('Event name is required');
         }
@@ -1087,7 +1087,7 @@ class ForeignInvestmentModule extends ServiceModule {
         }
     }
 
-    private function validateEventRegistrationData($data) {
+    protected function validateEventRegistrationData($data) {
         if (empty($data['event_id'])) {
             throw new Exception('Event ID is required');
         }
@@ -1099,7 +1099,7 @@ class ForeignInvestmentModule extends ServiceModule {
         }
     }
 
-    private function validateImpactReportData($data) {
+    protected function validateImpactReportData($data) {
         if (empty($data['report_period'])) {
             throw new Exception('Report period is required');
         }
@@ -1109,39 +1109,39 @@ class ForeignInvestmentModule extends ServiceModule {
     }
 
     // Code Generation Methods
-    private function generateOpportunityCode() {
+    protected function generateOpportunityCode() {
         return 'OPP-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateIncentiveCode() {
+    protected function generateIncentiveCode() {
         return 'INC-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateInvestorCode() {
+    protected function generateInvestorCode() {
         return 'INV-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateApplicationNumber() {
+    protected function generateApplicationNumber() {
         return 'APP-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateAllocationCode() {
+    protected function generateAllocationCode() {
         return 'ALL-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateMonitoringCode() {
+    protected function generateMonitoringCode() {
         return 'MON-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateEventCode() {
+    protected function generateEventCode() {
         return 'EVT-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateParticipantCode() {
+    protected function generateParticipantCode() {
         return 'PRT-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateReportCode() {
+    protected function generateReportCode() {
         return 'RPT-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
@@ -1325,7 +1325,7 @@ class ForeignInvestmentModule extends ServiceModule {
         }
     }
 
-    private function calculateInvestmentStatistics($year, $quarter, $period) {
+    protected function calculateInvestmentStatistics($year, $quarter, $period) {
         $dateCondition = $this->buildDateCondition($year, $quarter, $period);
 
         $sql = "SELECT
@@ -1344,7 +1344,7 @@ class ForeignInvestmentModule extends ServiceModule {
         ];
     }
 
-    private function calculateEmploymentStatistics($year, $quarter, $period) {
+    protected function calculateEmploymentStatistics($year, $quarter, $period) {
         $dateCondition = $this->buildDateCondition($year, $quarter, $period);
 
         $sql = "SELECT
@@ -1361,7 +1361,7 @@ class ForeignInvestmentModule extends ServiceModule {
         ];
     }
 
-    private function calculateIncentiveStatistics($year, $quarter, $period) {
+    protected function calculateIncentiveStatistics($year, $quarter, $period) {
         $dateCondition = $this->buildDateCondition($year, $quarter, $period);
 
         $sql = "SELECT
@@ -1383,7 +1383,7 @@ class ForeignInvestmentModule extends ServiceModule {
         ];
     }
 
-    private function buildDateCondition($year, $quarter, $period) {
+    protected function buildDateCondition($year, $quarter, $period) {
         if ($period === 'annual') {
             return "AND YEAR(application_date) = {$year}";
         } else {
@@ -1393,7 +1393,7 @@ class ForeignInvestmentModule extends ServiceModule {
         }
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module_config.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

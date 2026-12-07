@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class IndigenousAffairsModule extends ServiceModule {
-    private $db;
-    private $config;
+class IndigenousAffairsModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class IndigenousAffairsModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS indigenous_registrations (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -528,7 +528,7 @@ class IndigenousAffairsModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup indigenous registration workflow
         $registrationWorkflow = [
             'name' => 'Indigenous Registration Process',
@@ -614,7 +614,7 @@ class IndigenousAffairsModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/land_claims_workflow.json', json_encode($landClaimsWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/registration_docs',
             __DIR__ . '/uploads/land_claim_docs',
@@ -631,7 +631,7 @@ class IndigenousAffairsModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'indigenous_research_permits',
             'indigenous_community_development',
@@ -1098,7 +1098,7 @@ class IndigenousAffairsModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateIndigenousRegistrationData($data) {
+    protected function validateIndigenousRegistrationData($data) {
         $required = [
             'individual_id', 'first_name', 'last_name', 'date_of_birth',
             'gender', 'indigenous_nation', 'primary_address', 'created_by'
@@ -1111,7 +1111,7 @@ class IndigenousAffairsModule extends ServiceModule {
         }
     }
 
-    private function validateLandClaimData($data) {
+    protected function validateLandClaimData($data) {
         $required = [
             'claimant_id', 'claim_type', 'claim_title', 'claim_description',
             'filing_date', 'claimant_nation', 'created_by'
@@ -1124,7 +1124,7 @@ class IndigenousAffairsModule extends ServiceModule {
         }
     }
 
-    private function validateCulturalProgramData($data) {
+    protected function validateCulturalProgramData($data) {
         $required = ['program_name', 'program_type', 'created_by'];
 
         foreach ($required as $field) {
@@ -1134,7 +1134,7 @@ class IndigenousAffairsModule extends ServiceModule {
         }
     }
 
-    private function validateBusinessSupportData($data) {
+    protected function validateBusinessSupportData($data) {
         $required = [
             'applicant_id', 'business_name', 'business_type',
             'support_type', 'application_date', 'created_by'
@@ -1147,7 +1147,7 @@ class IndigenousAffairsModule extends ServiceModule {
         }
     }
 
-    private function validateHealthServiceData($data) {
+    protected function validateHealthServiceData($data) {
         $required = [
             'patient_id', 'service_type', 'service_date', 'created_by'
         ];
@@ -1159,7 +1159,7 @@ class IndigenousAffairsModule extends ServiceModule {
         }
     }
 
-    private function validateEducationGrantData($data) {
+    protected function validateEducationGrantData($data) {
         $required = [
             'student_id', 'student_name', 'grant_type', 'grant_amount',
             'application_date', 'created_by'
@@ -1172,7 +1172,7 @@ class IndigenousAffairsModule extends ServiceModule {
         }
     }
 
-    private function validateCommunityDevelopmentData($data) {
+    protected function validateCommunityDevelopmentData($data) {
         $required = [
             'community_id', 'project_name', 'project_type',
             'community_name', 'created_by'
@@ -1185,7 +1185,7 @@ class IndigenousAffairsModule extends ServiceModule {
         }
     }
 
-    private function validateResearchPermitData($data) {
+    protected function validateResearchPermitData($data) {
         $required = [
             'researcher_id', 'research_title', 'research_description',
             'researcher_name', 'application_date', 'created_by'
@@ -1198,86 +1198,86 @@ class IndigenousAffairsModule extends ServiceModule {
         }
     }
 
-    private function generateRegistrationNumber() {
+    protected function generateRegistrationNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "IND{$date}{$random}";
     }
 
-    private function generateClaimNumber() {
+    protected function generateClaimNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "LND{$date}{$random}";
     }
 
-    private function generateProgramNumber() {
+    protected function generateProgramNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CUL{$date}{$random}";
     }
 
-    private function generateApplicationNumber() {
+    protected function generateApplicationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "BUS{$date}{$random}";
     }
 
-    private function generateServiceNumber() {
+    protected function generateServiceNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "HEA{$date}{$random}";
     }
 
-    private function generateEducationGrantNumber() {
+    protected function generateEducationGrantNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "EDU{$date}{$random}";
     }
 
-    private function generateCommunityProjectNumber() {
+    protected function generateCommunityProjectNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "COM{$date}{$random}";
     }
 
-    private function generateResearchPermitNumber() {
+    protected function generateResearchPermitNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "RES{$date}{$random}";
     }
 
-    private function hasAccessToIndigenousRecord($record, $userId) {
+    protected function hasAccessToIndigenousRecord($record, $userId) {
         // Check if user is the individual or has administrative access
         // This would integrate with the identity services module
         return true; // Simplified for now
     }
 
-    private function getIndigenousLandClaims($registrationId) {
+    protected function getIndigenousLandClaims($registrationId) {
         $sql = "SELECT * FROM indigenous_land_claims WHERE claimant_id = ? ORDER BY filing_date DESC";
         return $this->db->fetchAll($sql, [$registrationId]);
     }
 
-    private function getIndigenousCulturalPrograms($registrationId) {
+    protected function getIndigenousCulturalPrograms($registrationId) {
         $sql = "SELECT * FROM indigenous_cultural_programs WHERE indigenous_nation = (SELECT indigenous_nation FROM indigenous_registrations WHERE id = ?) ORDER BY start_date";
         return $this->db->fetchAll($sql, [$registrationId]);
     }
 
-    private function getIndigenousBusinessSupport($registrationId) {
+    protected function getIndigenousBusinessSupport($registrationId) {
         $sql = "SELECT * FROM indigenous_business_support WHERE applicant_id = ? ORDER BY application_date DESC";
         return $this->db->fetchAll($sql, [$registrationId]);
     }
 
-    private function getIndigenousHealthServices($registrationId) {
+    protected function getIndigenousHealthServices($registrationId) {
         $sql = "SELECT * FROM indigenous_health_services WHERE patient_id = ? ORDER BY service_date DESC";
         return $this->db->fetchAll($sql, [$registrationId]);
     }
 
-    private function getIndigenousEducationGrants($registrationId) {
+    protected function getIndigenousEducationGrants($registrationId) {
         $sql = "SELECT * FROM indigenous_education_grants WHERE student_id = ? ORDER BY application_date DESC";
         return $this->db->fetchAll($sql, [$registrationId]);
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

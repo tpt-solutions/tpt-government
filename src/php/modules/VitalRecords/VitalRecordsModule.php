@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class VitalRecordsModule extends ServiceModule {
-    private $db;
-    private $config;
+class VitalRecordsModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -33,19 +33,19 @@ class VitalRecordsModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS vital_records (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -303,7 +303,7 @@ class VitalRecordsModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup birth registration workflow
         $birthWorkflow = [
             'name' => 'Birth Registration Process',
@@ -391,7 +391,7 @@ class VitalRecordsModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/death_workflow.json', json_encode($deathWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/certificates',
             __DIR__ . '/uploads/documents',
@@ -407,7 +407,7 @@ class VitalRecordsModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'vital_record_fees',
             'vital_record_documents',
@@ -675,7 +675,7 @@ class VitalRecordsModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateBirthRegistrationData($data) {
+    protected function validateBirthRegistrationData($data) {
         $required = [
             'event_date', 'event_place', 'registration_place',
             'first_name', 'last_name', 'date_of_birth', 'place_of_birth', 'gender',
@@ -707,7 +707,7 @@ class VitalRecordsModule extends ServiceModule {
         }
     }
 
-    private function validateDeathRegistrationData($data) {
+    protected function validateDeathRegistrationData($data) {
         $required = [
             'event_date', 'event_place', 'registration_place',
             'first_name', 'last_name', 'date_of_birth', 'place_of_birth', 'gender',
@@ -735,7 +735,7 @@ class VitalRecordsModule extends ServiceModule {
         }
     }
 
-    private function validateAmendmentData($data) {
+    protected function validateAmendmentData($data) {
         $required = ['amendment_type', 'amendment_reason', 'new_data'];
 
         foreach ($required as $field) {
@@ -745,7 +745,7 @@ class VitalRecordsModule extends ServiceModule {
         }
     }
 
-    private function validateCertificateRequestData($data) {
+    protected function validateCertificateRequestData($data) {
         $required = ['certificate_type'];
 
         foreach ($required as $field) {
@@ -755,26 +755,26 @@ class VitalRecordsModule extends ServiceModule {
         }
     }
 
-    private function generateRecordNumber($type) {
+    protected function generateRecordNumber($type) {
         $prefix = strtoupper(substr($type, 0, 3));
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "{$prefix}{$date}{$random}";
     }
 
-    private function generateAmendmentNumber() {
+    protected function generateAmendmentNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "AMD{$date}{$random}";
     }
 
-    private function generateCertificateNumber() {
+    protected function generateCertificateNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CERT{$date}{$random}";
     }
 
-    private function calculateVitalRecordFee($serviceType, $recordType) {
+    protected function calculateVitalRecordFee($serviceType, $recordType) {
         $sql = "SELECT fee_amount FROM vital_record_fees
                 WHERE service_type = ? AND (record_type = ? OR record_type = 'other')
                 AND is_active = TRUE AND effective_date <= CURDATE()
@@ -785,28 +785,28 @@ class VitalRecordsModule extends ServiceModule {
         return $fee ? $fee['fee_amount'] : 0;
     }
 
-    private function hasAccessToRecord($record, $userId) {
+    protected function hasAccessToRecord($record, $userId) {
         // Check if user is the informant or has administrative access
         // This would integrate with the identity services module
         return true; // Simplified for now
     }
 
-    private function getRecordAmendments($recordId) {
+    protected function getRecordAmendments($recordId) {
         $sql = "SELECT * FROM vital_record_amendments WHERE record_id = ? ORDER BY requested_at DESC";
         return $this->db->fetchAll($sql, [$recordId]);
     }
 
-    private function getRecordCertificates($recordId) {
+    protected function getRecordCertificates($recordId) {
         $sql = "SELECT * FROM vital_record_certificates WHERE record_id = ? ORDER BY issue_date DESC";
         return $this->db->fetchAll($sql, [$recordId]);
     }
 
-    private function getRecordDocuments($recordId) {
+    protected function getRecordDocuments($recordId) {
         $sql = "SELECT * FROM vital_record_documents WHERE record_id = ? ORDER BY upload_date DESC";
         return $this->db->fetchAll($sql, [$recordId]);
     }
 
-    private function validateDocument($file, $documentType) {
+    protected function validateDocument($file, $documentType) {
         $allowedTypes = [
             'birth_certificate' => ['application/pdf', 'image/jpeg', 'image/png'],
             'death_certificate' => ['application/pdf', 'image/jpeg', 'image/png'],
@@ -826,12 +826,12 @@ class VitalRecordsModule extends ServiceModule {
         }
     }
 
-    private function generateFileName($recordId, $documentType, $originalName) {
+    protected function generateFileName($recordId, $documentType, $originalName) {
         $extension = pathinfo($originalName, PATHINFO_EXTENSION);
         return "{$recordId}_{$documentType}_" . time() . ".{$extension}";
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

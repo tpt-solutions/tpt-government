@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class PassportModule extends ServiceModule {
-    private $db;
-    private $config;
+class PassportModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class PassportModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS passport_applications (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -195,7 +195,7 @@ class PassportModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup passport application workflow
         $workflowConfig = [
             'name' => 'Passport Application Process',
@@ -241,7 +241,7 @@ class PassportModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/workflow.json', json_encode($workflowConfig, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/photos',
             __DIR__ . '/uploads/signatures',
@@ -257,7 +257,7 @@ class PassportModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'passport_templates',
             'passport_fees',
@@ -409,7 +409,7 @@ class PassportModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateApplicationData($data) {
+    protected function validateApplicationData($data) {
         $required = ['user_id', 'application_type', 'passport_type', 'first_name', 'last_name', 'date_of_birth', 'place_of_birth', 'gender', 'nationality', 'marital_status', 'email', 'phone', 'address'];
 
         foreach ($required as $field) {
@@ -433,13 +433,13 @@ class PassportModule extends ServiceModule {
         }
     }
 
-    private function generateApplicationNumber() {
+    protected function generateApplicationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "PAS{$date}{$random}";
     }
 
-    private function calculateFee($passportType, $applicationType, $priority) {
+    protected function calculateFee($passportType, $applicationType, $priority) {
         $sql = "SELECT fee_amount FROM passport_fees
                 WHERE passport_type = ? AND application_type = ? AND priority = ?
                 AND is_active = TRUE AND effective_date <= CURDATE()
@@ -451,7 +451,7 @@ class PassportModule extends ServiceModule {
         return $fee ? $fee['fee_amount'] : 0;
     }
 
-    private function scheduleBiometricAppointment($applicationId) {
+    protected function scheduleBiometricAppointment($applicationId) {
         // Get next available appointment slot
         $nextSlot = $this->getNextAvailableSlot();
 
@@ -466,7 +466,7 @@ class PassportModule extends ServiceModule {
         }
     }
 
-    private function getNextAvailableSlot() {
+    protected function getNextAvailableSlot() {
         // This would integrate with appointment scheduling system
         // For now, return a default slot
         return [
@@ -476,12 +476,12 @@ class PassportModule extends ServiceModule {
         ];
     }
 
-    private function getApplicationAppointments($applicationId) {
+    protected function getApplicationAppointments($applicationId) {
         $sql = "SELECT * FROM passport_appointments WHERE application_id = ? ORDER BY appointment_date, appointment_time";
         return $this->db->fetchAll($sql, [$applicationId]);
     }
 
-    private function getProcessingTimeline($applicationId) {
+    protected function getProcessingTimeline($applicationId) {
         $sql = "SELECT status, submitted_at, reviewed_at, approved_at, issued_at, collected_at
                 FROM passport_applications WHERE id = ?";
         $application = $this->db->fetch($sql, [$applicationId]);
@@ -507,7 +507,7 @@ class PassportModule extends ServiceModule {
         return $timeline;
     }
 
-    private function validateDocument($file, $documentType) {
+    protected function validateDocument($file, $documentType) {
         $allowedTypes = [
             'birth_certificate' => ['application/pdf', 'image/jpeg', 'image/png'],
             'marriage_certificate' => ['application/pdf', 'image/jpeg', 'image/png'],
@@ -527,12 +527,12 @@ class PassportModule extends ServiceModule {
         }
     }
 
-    private function generateFileName($applicationId, $documentType, $originalName) {
+    protected function generateFileName($applicationId, $documentType, $originalName) {
         $extension = pathinfo($originalName, PATHINFO_EXTENSION);
         return "{$applicationId}_{$documentType}_" . time() . ".{$extension}";
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

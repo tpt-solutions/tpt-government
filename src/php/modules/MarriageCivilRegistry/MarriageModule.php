@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class MarriageModule extends ServiceModule {
-    private $db;
-    private $config;
+class MarriageModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -33,19 +33,19 @@ class MarriageModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS marriage_applications (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -284,7 +284,7 @@ class MarriageModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup marriage application workflow
         $marriageWorkflow = [
             'name' => 'Marriage License Application Process',
@@ -377,7 +377,7 @@ class MarriageModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/divorce_workflow.json', json_encode($divorceWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/certificates',
             __DIR__ . '/uploads/licenses',
@@ -394,7 +394,7 @@ class MarriageModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'marriage_officiants',
             'marriage_fees',
@@ -644,7 +644,7 @@ class MarriageModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateMarriageApplicationData($data) {
+    protected function validateMarriageApplicationData($data) {
         $required = [
             'application_type', 'applicant1_id', 'applicant1_first_name',
             'applicant1_last_name', 'applicant1_date_of_birth', 'applicant1_nationality',
@@ -681,7 +681,7 @@ class MarriageModule extends ServiceModule {
         }
     }
 
-    private function validateDivorceApplicationData($data) {
+    protected function validateDivorceApplicationData($data) {
         $required = [
             'petitioner_id', 'petitioner_first_name', 'petitioner_last_name',
             'petitioner_date_of_birth', 'petitioner_nationality',
@@ -696,25 +696,25 @@ class MarriageModule extends ServiceModule {
         }
     }
 
-    private function generateApplicationNumber() {
+    protected function generateApplicationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "MAR{$date}{$random}";
     }
 
-    private function generateLicenseNumber() {
+    protected function generateLicenseNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "ML{$date}{$random}";
     }
 
-    private function generateRegistrationNumber() {
+    protected function generateRegistrationNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "MR{$date}{$random}";
     }
 
-    private function calculateMarriageFee($serviceType) {
+    protected function calculateMarriageFee($serviceType) {
         $sql = "SELECT fee_amount FROM marriage_fees
                 WHERE service_type = ? AND is_active = TRUE
                 AND effective_date <= CURDATE()
@@ -725,7 +725,7 @@ class MarriageModule extends ServiceModule {
         return $fee ? $fee['fee_amount'] : 0;
     }
 
-    private function scheduleCounselingAppointment($applicationId) {
+    protected function scheduleCounselingAppointment($applicationId) {
         $nextSlot = $this->getNextAvailableSlot('counseling');
 
         if ($nextSlot) {
@@ -739,7 +739,7 @@ class MarriageModule extends ServiceModule {
         }
     }
 
-    private function getNextAvailableSlot($appointmentType) {
+    protected function getNextAvailableSlot($appointmentType) {
         // This would integrate with appointment scheduling system
         return [
             'date' => date('Y-m-d', strtotime('+7 days')),
@@ -748,27 +748,27 @@ class MarriageModule extends ServiceModule {
         ];
     }
 
-    private function getApplicationAppointments($applicationId) {
+    protected function getApplicationAppointments($applicationId) {
         $sql = "SELECT * FROM marriage_appointments WHERE application_id = ? ORDER BY appointment_date, appointment_time";
         return $this->db->fetchAll($sql, [$applicationId]);
     }
 
-    private function getApplicationDocuments($applicationId) {
+    protected function getApplicationDocuments($applicationId) {
         $sql = "SELECT * FROM marriage_documents WHERE application_id = ? ORDER BY upload_date DESC";
         return $this->db->fetchAll($sql, [$applicationId]);
     }
 
-    private function getApplicationLicense($applicationId) {
+    protected function getApplicationLicense($applicationId) {
         $sql = "SELECT * FROM marriage_licenses WHERE application_id = ?";
         return $this->db->fetch($sql, [$applicationId]);
     }
 
-    private function getApplicationRegistration($applicationId) {
+    protected function getApplicationRegistration($applicationId) {
         $sql = "SELECT * FROM marriage_registrations WHERE application_id = ?";
         return $this->db->fetch($sql, [$applicationId]);
     }
 
-    private function validateDocument($file, $documentType) {
+    protected function validateDocument($file, $documentType) {
         $allowedTypes = [
             'birth_certificate' => ['application/pdf', 'image/jpeg', 'image/png'],
             'id_proof' => ['application/pdf', 'image/jpeg', 'image/png'],
@@ -787,12 +787,12 @@ class MarriageModule extends ServiceModule {
         }
     }
 
-    private function generateFileName($applicationId, $documentType, $originalName) {
+    protected function generateFileName($applicationId, $documentType, $originalName) {
         $extension = pathinfo($originalName, PATHINFO_EXTENSION);
         return "{$applicationId}_{$documentType}_" . time() . ".{$extension}";
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

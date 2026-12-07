@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class TradeLicensesModule extends ServiceModule {
-    private $db;
-    private $config;
+class TradeLicensesModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class TradeLicensesModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS trade_licenses (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -340,7 +340,7 @@ class TradeLicensesModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup license application workflow
         $licenseApplicationWorkflow = [
             'name' => 'Trade License Application Workflow',
@@ -405,7 +405,7 @@ class TradeLicensesModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/trade_workflow.json', json_encode($licenseApplicationWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/applications',
             __DIR__ . '/uploads/certificates',
@@ -422,7 +422,7 @@ class TradeLicensesModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'trade_renewals',
             'trade_disciplinary_actions',
@@ -733,7 +733,7 @@ class TradeLicensesModule extends ServiceModule {
     }
 
     // Validation Methods
-    private function validateLicenseApplicationData($data) {
+    protected function validateLicenseApplicationData($data) {
         if (empty($data['applicant_name'])) {
             throw new Exception('Applicant name is required');
         }
@@ -745,7 +745,7 @@ class TradeLicensesModule extends ServiceModule {
         }
     }
 
-    private function validateQualificationData($data) {
+    protected function validateQualificationData($data) {
         if (empty($data['trade_category'])) {
             throw new Exception('Trade category is required');
         }
@@ -754,7 +754,7 @@ class TradeLicensesModule extends ServiceModule {
         }
     }
 
-    private function validateExamData($data) {
+    protected function validateExamData($data) {
         if (empty($data['exam_name'])) {
             throw new Exception('Exam name is required');
         }
@@ -763,7 +763,7 @@ class TradeLicensesModule extends ServiceModule {
         }
     }
 
-    private function validateExamResultData($data) {
+    protected function validateExamResultData($data) {
         if (empty($data['license_id'])) {
             throw new Exception('License ID is required');
         }
@@ -778,7 +778,7 @@ class TradeLicensesModule extends ServiceModule {
         }
     }
 
-    private function validateContinuingEducationData($data) {
+    protected function validateContinuingEducationData($data) {
         if (empty($data['license_id'])) {
             throw new Exception('License ID is required');
         }
@@ -796,7 +796,7 @@ class TradeLicensesModule extends ServiceModule {
         }
     }
 
-    private function validateDisciplinaryActionData($data) {
+    protected function validateDisciplinaryActionData($data) {
         if (empty($data['license_id'])) {
             throw new Exception('License ID is required');
         }
@@ -811,7 +811,7 @@ class TradeLicensesModule extends ServiceModule {
         }
     }
 
-    private function validateRenewalData($data) {
+    protected function validateRenewalData($data) {
         if (empty($data['license_id'])) {
             throw new Exception('License ID is required');
         }
@@ -827,31 +827,31 @@ class TradeLicensesModule extends ServiceModule {
     }
 
     // Code Generation Methods
-    private function generateLicenseNumber() {
+    protected function generateLicenseNumber() {
         return 'TL-' . date('Y') . '-' . str_pad(mt_rand(1, 99999), 5, '0', STR_PAD_LEFT);
     }
 
-    private function generateQualificationCode() {
+    protected function generateQualificationCode() {
         return 'QUAL-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateExamCode() {
+    protected function generateExamCode() {
         return 'EXAM-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateResultCode() {
+    protected function generateResultCode() {
         return 'RESULT-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateEducationCode() {
+    protected function generateEducationCode() {
         return 'EDU-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateActionCode() {
+    protected function generateActionCode() {
         return 'ACTION-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    private function generateRenewalCode() {
+    protected function generateRenewalCode() {
         return 'RENEW-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
     }
 
@@ -994,7 +994,7 @@ class TradeLicensesModule extends ServiceModule {
         }
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module_config.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

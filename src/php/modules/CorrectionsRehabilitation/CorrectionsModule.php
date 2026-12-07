@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class CorrectionsModule extends ServiceModule {
-    private $db;
-    private $config;
+class CorrectionsModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -32,19 +32,19 @@ class CorrectionsModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS inmates (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -421,7 +421,7 @@ class CorrectionsModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup inmate intake workflow
         $intakeWorkflow = [
             'name' => 'Inmate Intake Process',
@@ -510,7 +510,7 @@ class CorrectionsModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/parole_workflow.json', json_encode($paroleWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/photos',
             __DIR__ . '/uploads/documents',
@@ -527,7 +527,7 @@ class CorrectionsModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'inmate_work_assignments',
             'inmate_visits',
@@ -781,7 +781,7 @@ class CorrectionsModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateInmateIntakeData($data) {
+    protected function validateInmateIntakeData($data) {
         $required = [
             'first_name', 'last_name', 'date_of_birth', 'gender',
             'booking_date', 'booking_officer', 'created_by'
@@ -803,7 +803,7 @@ class CorrectionsModule extends ServiceModule {
         }
     }
 
-    private function validateDisciplinaryData($data) {
+    protected function validateDisciplinaryData($data) {
         $required = [
             'inmate_id', 'incident_date', 'incident_time', 'location',
             'incident_type', 'severity', 'description', 'reporting_officer'
@@ -816,7 +816,7 @@ class CorrectionsModule extends ServiceModule {
         }
     }
 
-    private function validateParoleApplicationData($data) {
+    protected function validateParoleApplicationData($data) {
         $required = [
             'inmate_id', 'application_date', 'reason_for_parole'
         ];
@@ -828,7 +828,7 @@ class CorrectionsModule extends ServiceModule {
         }
     }
 
-    private function validateVisitData($data) {
+    protected function validateVisitData($data) {
         $required = [
             'inmate_id', 'visitor_name', 'visitor_relationship',
             'visit_date', 'visit_time', 'location'
@@ -849,7 +849,7 @@ class CorrectionsModule extends ServiceModule {
         }
     }
 
-    private function validateWorkAssignmentData($data) {
+    protected function validateWorkAssignmentData($data) {
         $required = [
             'inmate_id', 'assignment_type', 'job_title', 'start_date'
         ];
@@ -861,37 +861,37 @@ class CorrectionsModule extends ServiceModule {
         }
     }
 
-    private function generateInmateNumber() {
+    protected function generateInmateNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "INM{$date}{$random}";
     }
 
-    private function generateBookingNumber() {
+    protected function generateBookingNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "BK{$date}{$random}";
     }
 
-    private function generateIncidentNumber() {
+    protected function generateIncidentNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "INC{$date}{$random}";
     }
 
-    private function generateParoleApplicationNumber() {
+    protected function generateParoleApplicationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "PAR{$date}{$random}";
     }
 
-    private function generateVisitNumber() {
+    protected function generateVisitNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "VIS{$date}{$random}";
     }
 
-    private function assignToFacility($inmateId, $facilityId = null) {
+    protected function assignToFacility($inmateId, $facilityId = null) {
         if (!$facilityId) {
             // Auto-assign to appropriate facility based on security level and capacity
             $facilityId = $this->findAvailableFacility($inmateId);
@@ -903,7 +903,7 @@ class CorrectionsModule extends ServiceModule {
         }
     }
 
-    private function findAvailableFacility($inmateId) {
+    protected function findAvailableFacility($inmateId) {
         // Get inmate's security level
         $sql = "SELECT security_level FROM inmates WHERE id = ?";
         $inmate = $this->db->fetch($sql, [$inmateId]);
@@ -920,13 +920,13 @@ class CorrectionsModule extends ServiceModule {
         return $facility ? $facility['id'] : null;
     }
 
-    private function hasAccessToInmateRecord($inmate, $userId) {
+    protected function hasAccessToInmateRecord($inmate, $userId) {
         // Check if user has appropriate permissions
         // This would integrate with the identity services module
         return true; // Simplified for now
     }
 
-    private function isInmateEligibleForProgram($inmateId, $programId) {
+    protected function isInmateEligibleForProgram($inmateId, $programId) {
         // Check program requirements against inmate profile
         $sql = "SELECT p.prerequisites, p.risk_level_restriction, i.risk_level
                 FROM rehabilitation_programs p
@@ -953,7 +953,7 @@ class CorrectionsModule extends ServiceModule {
         return true;
     }
 
-    private function updateInmateDisciplinaryRecord($inmateId) {
+    protected function updateInmateDisciplinaryRecord($inmateId) {
         $sql = "UPDATE inmates SET
                 disciplinary_incidents = disciplinary_incidents + 1,
                 last_incident_date = CURDATE()
@@ -961,12 +961,12 @@ class CorrectionsModule extends ServiceModule {
         $this->db->query($sql, [$inmateId]);
     }
 
-    private function getInmateDisciplinaryIncidents($inmateId) {
+    protected function getInmateDisciplinaryIncidents($inmateId) {
         $sql = "SELECT * FROM disciplinary_incidents WHERE inmate_id = ? ORDER BY incident_date DESC";
         return $this->db->fetchAll($sql, [$inmateId]);
     }
 
-    private function getInmateProgramParticipation($inmateId) {
+    protected function getInmateProgramParticipation($inmateId) {
         $sql = "SELECT ipp.*, rp.program_name, rp.program_type
                 FROM inmate_program_participation ipp
                 JOIN rehabilitation_programs rp ON ipp.program_id = rp.id
@@ -974,24 +974,24 @@ class CorrectionsModule extends ServiceModule {
         return $this->db->fetchAll($sql, [$inmateId]);
     }
 
-    private function getInmateVisits($inmateId) {
+    protected function getInmateVisits($inmateId) {
         $sql = "SELECT * FROM inmate_visits WHERE inmate_id = ? ORDER BY visit_date DESC";
         return $this->db->fetchAll($sql, [$inmateId]);
     }
 
-    private function getInmateWorkAssignments($inmateId) {
+    protected function getInmateWorkAssignments($inmateId) {
         $sql = "SELECT * FROM inmate_work_assignments WHERE inmate_id = ? ORDER BY start_date DESC";
         return $this->db->fetchAll($sql, [$inmateId]);
     }
 
-    private function getFacilityPrograms($facilityId) {
+    protected function getFacilityPrograms($facilityId) {
         $sql = "SELECT rp.* FROM rehabilitation_programs rp
                 JOIN correctional_facilities cf ON JSON_CONTAINS(cf.available_programs, CAST(rp.id AS JSON))
                 WHERE cf.id = ? AND rp.status = 'active'";
         return $this->db->fetchAll($sql, [$facilityId]);
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

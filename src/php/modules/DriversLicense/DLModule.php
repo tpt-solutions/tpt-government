@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class DLModule extends ServiceModule {
-    private $db;
-    private $config;
+class DLModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -33,19 +33,19 @@ class DLModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS drivers_licenses (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -289,7 +289,7 @@ class DLModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup driver's license application workflow
         $licenseWorkflow = [
             'name' => 'Driver\'s License Application Process',
@@ -389,7 +389,7 @@ class DLModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/vehicle_workflow.json', json_encode($vehicleWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/photos',
             __DIR__ . '/uploads/signatures',
@@ -406,7 +406,7 @@ class DLModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'dl_fees',
             'dl_appointments',
@@ -582,7 +582,7 @@ class DLModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateLicenseApplicationData($data) {
+    protected function validateLicenseApplicationData($data) {
         $required = ['user_id', 'application_type', 'license_class', 'first_name', 'last_name', 'date_of_birth', 'gender', 'nationality', 'email', 'phone', 'address'];
 
         foreach ($required as $field) {
@@ -602,7 +602,7 @@ class DLModule extends ServiceModule {
         }
     }
 
-    private function validateVehicleRegistrationData($data) {
+    protected function validateVehicleRegistrationData($data) {
         $required = ['user_id', 'registration_type', 'vehicle_type', 'make', 'model', 'year', 'vin'];
 
         foreach ($required as $field) {
@@ -617,19 +617,19 @@ class DLModule extends ServiceModule {
         }
     }
 
-    private function generateLicenseNumber() {
+    protected function generateLicenseNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 8));
         return "DL{$date}{$random}";
     }
 
-    private function generateRegistrationNumber() {
+    protected function generateRegistrationNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "REG{$date}{$random}";
     }
 
-    private function calculateDLFee($applicationType, $licenseClass) {
+    protected function calculateDLFee($applicationType, $licenseClass) {
         $serviceType = "license_{$applicationType}";
         $sql = "SELECT fee_amount FROM dl_fees
                 WHERE service_type = ? AND (license_class = ? OR license_class = 'all')
@@ -641,7 +641,7 @@ class DLModule extends ServiceModule {
         return $fee ? $fee['fee_amount'] : 0;
     }
 
-    private function calculateVehicleFee($registrationType, $vehicleType) {
+    protected function calculateVehicleFee($registrationType, $vehicleType) {
         $serviceType = "vehicle_{$registrationType}";
         $sql = "SELECT fee_amount FROM dl_fees
                 WHERE service_type = ? AND (vehicle_type = ? OR vehicle_type = 'all')
@@ -653,7 +653,7 @@ class DLModule extends ServiceModule {
         return $fee ? $fee['fee_amount'] : 0;
     }
 
-    private function scheduleDrivingTests($applicationId) {
+    protected function scheduleDrivingTests($applicationId) {
         $testTypes = ['vision', 'written', 'practical'];
         $baseDate = strtotime('+7 days');
 
@@ -671,19 +671,19 @@ class DLModule extends ServiceModule {
         }
     }
 
-    private function getLicenseViolations($licenseNumber) {
+    protected function getLicenseViolations($licenseNumber) {
         $sql = "SELECT * FROM traffic_violations
                 WHERE license_number = ? AND status != 'paid'
                 ORDER BY violation_date DESC";
         return $this->db->fetchAll($sql, [$licenseNumber]);
     }
 
-    private function getLicenseTests($applicationId) {
+    protected function getLicenseTests($applicationId) {
         $sql = "SELECT * FROM driving_tests WHERE license_application_id = ? ORDER BY test_date";
         return $this->db->fetchAll($sql, [$applicationId]);
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

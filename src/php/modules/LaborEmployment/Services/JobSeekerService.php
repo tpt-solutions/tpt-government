@@ -6,6 +6,7 @@
 namespace Modules\LaborEmployment\Services;
 
 use Core\Database;
+
 use Core\NotificationManager;
 
 class JobSeekerService
@@ -15,7 +16,7 @@ class JobSeekerService
 
     public function __construct()
     {
-        $this->database = new Database();
+        $this->database = Database::getInstance();
         $this->notificationManager = new NotificationManager();
     }
 

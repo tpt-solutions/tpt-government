@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class VictimSupportModule extends ServiceModule {
-    private $db;
-    private $config;
+class VictimSupportModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class VictimSupportModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS crime_victims (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -437,7 +437,7 @@ class VictimSupportModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup victim registration workflow
         $registrationWorkflow = [
             'name' => 'Victim Registration Process',
@@ -523,7 +523,7 @@ class VictimSupportModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/compensation_workflow.json', json_encode($compensationWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/police_reports',
             __DIR__ . '/uploads/medical_records',
@@ -540,7 +540,7 @@ class VictimSupportModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'victim_support_hotlines',
             'victim_compensation_funds',
@@ -776,7 +776,7 @@ class VictimSupportModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateVictimRegistrationData($data) {
+    protected function validateVictimRegistrationData($data) {
         $required = [
             'first_name', 'last_name', 'date_of_birth', 'gender',
             'email', 'phone', 'address', 'incident_date', 'incident_location',
@@ -808,7 +808,7 @@ class VictimSupportModule extends ServiceModule {
         }
     }
 
-    private function validateCompensationApplicationData($data) {
+    protected function validateCompensationApplicationData($data) {
         $required = ['victim_id', 'application_date', 'compensation_category', 'claimed_amount', 'created_by'];
 
         foreach ($required as $field) {
@@ -822,7 +822,7 @@ class VictimSupportModule extends ServiceModule {
         }
     }
 
-    private function validateSupportServiceData($data) {
+    protected function validateSupportServiceData($data) {
         $required = ['victim_id', 'service_type', 'requested_date', 'created_by'];
 
         foreach ($required as $field) {
@@ -832,7 +832,7 @@ class VictimSupportModule extends ServiceModule {
         }
     }
 
-    private function validateCounselingSessionData($data) {
+    protected function validateCounselingSessionData($data) {
         $required = ['victim_id', 'counselor_id', 'session_date', 'session_time', 'created_by'];
 
         foreach ($required as $field) {
@@ -850,7 +850,7 @@ class VictimSupportModule extends ServiceModule {
         }
     }
 
-    private function validateEmergencyHousingData($data) {
+    protected function validateEmergencyHousingData($data) {
         $required = ['victim_id', 'request_date', 'housing_type', 'created_by'];
 
         foreach ($required as $field) {
@@ -860,68 +860,68 @@ class VictimSupportModule extends ServiceModule {
         }
     }
 
-    private function generateVictimNumber() {
+    protected function generateVictimNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "VIC{$date}{$random}";
     }
 
-    private function generateCompensationApplicationNumber() {
+    protected function generateCompensationApplicationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "COMP{$date}{$random}";
     }
 
-    private function generateSupportServiceNumber() {
+    protected function generateSupportServiceNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "SUPP{$date}{$random}";
     }
 
-    private function generateCounselingSessionNumber() {
+    protected function generateCounselingSessionNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "SESS{$date}{$random}";
     }
 
-    private function generateEmergencyHousingNumber() {
+    protected function generateEmergencyHousingNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "HOUS{$date}{$random}";
     }
 
-    private function hasAccessToVictimRecord($victim, $userId) {
+    protected function hasAccessToVictimRecord($victim, $userId) {
         // Check if user is the victim, authorized representative, or has administrative access
         // This would integrate with the identity services module
         return true; // Simplified for now
     }
 
-    private function getVictimCompensationApplications($victimId) {
+    protected function getVictimCompensationApplications($victimId) {
         $sql = "SELECT * FROM victim_compensation_applications WHERE victim_id = ? ORDER BY application_date DESC";
         return $this->db->fetchAll($sql, [$victimId]);
     }
 
-    private function getVictimSupportServices($victimId) {
+    protected function getVictimSupportServices($victimId) {
         $sql = "SELECT * FROM victim_support_services WHERE victim_id = ? ORDER BY requested_date DESC";
         return $this->db->fetchAll($sql, [$victimId]);
     }
 
-    private function getVictimCounselingSessions($victimId) {
+    protected function getVictimCounselingSessions($victimId) {
         $sql = "SELECT * FROM victim_counseling_sessions WHERE victim_id = ? ORDER BY session_date DESC";
         return $this->db->fetchAll($sql, [$victimId]);
     }
 
-    private function getVictimLegalAssistance($victimId) {
+    protected function getVictimLegalAssistance($victimId) {
         $sql = "SELECT * FROM victim_legal_assistance WHERE victim_id = ? ORDER BY created_at DESC";
         return $this->db->fetchAll($sql, [$victimId]);
     }
 
-    private function getVictimEmergencyHousing($victimId) {
+    protected function getVictimEmergencyHousing($victimId) {
         $sql = "SELECT * FROM victim_emergency_housing WHERE victim_id = ? ORDER BY request_date DESC";
         return $this->db->fetchAll($sql, [$victimId]);
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

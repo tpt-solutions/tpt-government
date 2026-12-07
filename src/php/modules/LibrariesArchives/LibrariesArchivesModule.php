@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class LibrariesArchivesModule extends ServiceModule {
-    private $db;
-    private $config;
+class LibrariesArchivesModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class LibrariesArchivesModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS library_branches (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -626,7 +626,7 @@ class LibrariesArchivesModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup library membership workflow
         $membershipWorkflow = [
             'name' => 'Library Membership Registration Process',
@@ -706,7 +706,7 @@ class LibrariesArchivesModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/research_workflow.json', json_encode($researchWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/membership_applications',
             __DIR__ . '/uploads/catalog_images',
@@ -724,7 +724,7 @@ class LibrariesArchivesModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'interlibrary_loans',
             'library_programs',
@@ -1267,7 +1267,7 @@ class LibrariesArchivesModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateBranchData($data) {
+    protected function validateBranchData($data) {
         $required = [
             'branch_name', 'address', 'city', 'created_by'
         ];
@@ -1279,7 +1279,7 @@ class LibrariesArchivesModule extends ServiceModule {
         }
     }
 
-    private function validateMembershipData($data) {
+    protected function validateMembershipData($data) {
         $required = [
             'user_id', 'first_name', 'last_name', 'registration_date', 'created_by'
         ];
@@ -1291,7 +1291,7 @@ class LibrariesArchivesModule extends ServiceModule {
         }
     }
 
-    private function validateCatalogData($data) {
+    protected function validateCatalogData($data) {
         $required = [
             'title', 'created_by'
         ];
@@ -1303,7 +1303,7 @@ class LibrariesArchivesModule extends ServiceModule {
         }
     }
 
-    private function validateCheckoutData($data) {
+    protected function validateCheckoutData($data) {
         $required = [
             'membership_id', 'catalog_id', 'checkout_date', 'due_date', 'created_by'
         ];
@@ -1315,7 +1315,7 @@ class LibrariesArchivesModule extends ServiceModule {
         }
     }
 
-    private function validateReturnData($data) {
+    protected function validateReturnData($data) {
         $required = [
             'checkout_number', 'return_date'
         ];
@@ -1327,7 +1327,7 @@ class LibrariesArchivesModule extends ServiceModule {
         }
     }
 
-    private function validateCollectionData($data) {
+    protected function validateCollectionData($data) {
         $required = [
             'collection_title', 'created_by'
         ];
@@ -1339,7 +1339,7 @@ class LibrariesArchivesModule extends ServiceModule {
         }
     }
 
-    private function validateResearchRequestData($data) {
+    protected function validateResearchRequestData($data) {
         $required = [
             'researcher_id', 'researcher_name', 'research_topic', 'submission_date', 'created_by'
         ];
@@ -1351,7 +1351,7 @@ class LibrariesArchivesModule extends ServiceModule {
         }
     }
 
-    private function validateDigitalCollectionData($data) {
+    protected function validateDigitalCollectionData($data) {
         $required = [
             'title', 'created_by'
         ];
@@ -1363,7 +1363,7 @@ class LibrariesArchivesModule extends ServiceModule {
         }
     }
 
-    private function validateProgramData($data) {
+    protected function validateProgramData($data) {
         $required = [
             'program_name', 'branch_id', 'created_by'
         ];
@@ -1375,7 +1375,7 @@ class LibrariesArchivesModule extends ServiceModule {
         }
     }
 
-    private function validateILLData($data) {
+    protected function validateILLData($data) {
         $required = [
             'requesting_library_id', 'item_title', 'request_date', 'created_by'
         ];
@@ -1387,61 +1387,61 @@ class LibrariesArchivesModule extends ServiceModule {
         }
     }
 
-    private function generateBranchCode() {
+    protected function generateBranchCode() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "LIB{$date}{$random}";
     }
 
-    private function generateMembershipNumber() {
+    protected function generateMembershipNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "MEM{$date}{$random}";
     }
 
-    private function generateCatalogNumber() {
+    protected function generateCatalogNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CAT{$date}{$random}";
     }
 
-    private function generateCheckoutNumber() {
+    protected function generateCheckoutNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CHK{$date}{$random}";
     }
 
-    private function generateCollectionCode() {
+    protected function generateCollectionCode() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "ARC{$date}{$random}";
     }
 
-    private function generateRequestNumber() {
+    protected function generateRequestNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "REQ{$date}{$random}";
     }
 
-    private function generateDigitalId() {
+    protected function generateDigitalId() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "DIG{$date}{$random}";
     }
 
-    private function generateProgramCode() {
+    protected function generateProgramCode() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "PROG{$date}{$random}";
     }
 
-    private function generateLoanNumber() {
+    protected function generateLoanNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "ILL{$date}{$random}";
     }
 
-    private function checkItemAvailability($catalogId) {
+    protected function checkItemAvailability($catalogId) {
         $sql = "SELECT available_copies, circulating FROM library_catalog WHERE id = ?";
         $item = $this->db->fetch($sql, [$catalogId]);
 
@@ -1459,17 +1459,17 @@ class LibrariesArchivesModule extends ServiceModule {
         ];
     }
 
-    private function updateCatalogAvailability($catalogId, $change) {
+    protected function updateCatalogAvailability($catalogId, $change) {
         $sql = "UPDATE library_catalog SET available_copies = available_copies + ? WHERE id = ?";
         $this->db->query($sql, [$change, $catalogId]);
     }
 
-    private function getCheckoutByNumber($checkoutNumber) {
+    protected function getCheckoutByNumber($checkoutNumber) {
         $sql = "SELECT * FROM library_checkouts WHERE checkout_number = ?";
         return $this->db->fetch($sql, [$checkoutNumber]);
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

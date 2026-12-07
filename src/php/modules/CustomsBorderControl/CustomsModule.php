@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class CustomsModule extends ServiceModule {
-    private $db;
-    private $config;
+class CustomsModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -32,19 +32,19 @@ class CustomsModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS customs_declarations (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -339,7 +339,7 @@ class CustomsModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup import declaration workflow
         $importWorkflow = [
             'name' => 'Import Declaration Process',
@@ -432,7 +432,7 @@ class CustomsModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/border_workflow.json', json_encode($borderWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/declarations',
             __DIR__ . '/uploads/inspections',
@@ -449,7 +449,7 @@ class CustomsModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'border_crossings',
             'customs_tariffs',
@@ -704,7 +704,7 @@ class CustomsModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateDeclarationData($data) {
+    protected function validateDeclarationData($data) {
         $required = [
             'declaration_type', 'declarant_id', 'declarant_name',
             'declarant_address', 'origin_country', 'destination_country',
@@ -722,7 +722,7 @@ class CustomsModule extends ServiceModule {
         }
     }
 
-    private function validateBorderCrossingData($data) {
+    protected function validateBorderCrossingData($data) {
         $required = [
             'traveler_id', 'traveler_name', 'traveler_nationality',
             'crossing_type', 'border_post', 'crossing_date', 'crossing_time',
@@ -736,7 +736,7 @@ class CustomsModule extends ServiceModule {
         }
     }
 
-    private function validateLicenseApplicationData($data) {
+    protected function validateLicenseApplicationData($data) {
         $required = [
             'license_type', 'holder_name', 'holder_address', 'issued_by'
         ];
@@ -748,7 +748,7 @@ class CustomsModule extends ServiceModule {
         }
     }
 
-    private function validateSeizureData($data) {
+    protected function validateSeizureData($data) {
         $required = [
             'declaration_id', 'seizure_reason', 'seized_by',
             'seizure_location', 'goods_description'
@@ -761,31 +761,31 @@ class CustomsModule extends ServiceModule {
         }
     }
 
-    private function generateDeclarationNumber() {
+    protected function generateDeclarationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CUS{$date}{$random}";
     }
 
-    private function generateCrossingNumber() {
+    protected function generateCrossingNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "BCR{$date}{$random}";
     }
 
-    private function generateLicenseNumber() {
+    protected function generateLicenseNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CL{$date}{$random}";
     }
 
-    private function generateSeizureNumber() {
+    protected function generateSeizureNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "SEI{$date}{$random}";
     }
 
-    private function calculateRiskScore($data) {
+    protected function calculateRiskScore($data) {
         $score = 0;
 
         // High-risk countries
@@ -810,7 +810,7 @@ class CustomsModule extends ServiceModule {
         return min($score, 100);
     }
 
-    private function calculateDutiesAndTaxes($goods) {
+    protected function calculateDutiesAndTaxes($goods) {
         $totalDuty = 0;
         $totalTax = 0;
 
@@ -831,7 +831,7 @@ class CustomsModule extends ServiceModule {
         ];
     }
 
-    private function getTariffByHSCode($hsCode) {
+    protected function getTariffByHSCode($hsCode) {
         $sql = "SELECT * FROM customs_tariffs
                 WHERE hs_code = ? AND is_active = TRUE
                 AND effective_date <= CURDATE()
@@ -841,7 +841,7 @@ class CustomsModule extends ServiceModule {
         return $this->db->fetch($sql, [$hsCode]);
     }
 
-    private function insertGoodsDetails($declarationId, $goods) {
+    protected function insertGoodsDetails($declarationId, $goods) {
         foreach ($goods as $index => $item) {
             $tariff = $this->getTariffByHSCode($item['hs_code']);
             $dutyRate = $tariff ? $tariff['duty_rate'] : 0;
@@ -866,28 +866,28 @@ class CustomsModule extends ServiceModule {
         }
     }
 
-    private function isNewDeclarant($declarantId) {
+    protected function isNewDeclarant($declarantId) {
         $sql = "SELECT COUNT(*) as count FROM customs_declarations WHERE declarant_id = ?";
         $result = $this->db->fetch($sql, [$declarantId]);
         return $result['count'] == 0;
     }
 
-    private function getDeclarationGoods($declarationId) {
+    protected function getDeclarationGoods($declarationId) {
         $sql = "SELECT * FROM customs_goods WHERE declaration_id = ? ORDER BY line_number";
         return $this->db->fetchAll($sql, [$declarationId]);
     }
 
-    private function getDeclarationInspections($declarationId) {
+    protected function getDeclarationInspections($declarationId) {
         $sql = "SELECT * FROM customs_inspections WHERE declaration_id = ? ORDER BY scheduled_date";
         return $this->db->fetchAll($sql, [$declarationId]);
     }
 
-    private function getDeclarationSeizures($declarationId) {
+    protected function getDeclarationSeizures($declarationId) {
         $sql = "SELECT * FROM customs_seizures WHERE declaration_id = ? ORDER BY seizure_date";
         return $this->db->fetchAll($sql, [$declarationId]);
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

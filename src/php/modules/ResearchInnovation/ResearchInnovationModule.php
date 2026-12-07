@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class ResearchInnovationModule extends ServiceModule {
-    private $db;
-    private $config;
+class ResearchInnovationModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class ResearchInnovationModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS research_funding_programs (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -550,7 +550,7 @@ class ResearchInnovationModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup research funding workflow
         $fundingWorkflow = [
             'name' => 'Research Funding Application Process',
@@ -642,7 +642,7 @@ class ResearchInnovationModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/challenge_workflow.json', json_encode($challengeWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/proposals',
             __DIR__ . '/uploads/startup_applications',
@@ -660,7 +660,7 @@ class ResearchInnovationModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'research_collaborations',
             'innovation_challenges',
@@ -1162,7 +1162,7 @@ class ResearchInnovationModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateFundingProgramData($data) {
+    protected function validateFundingProgramData($data) {
         $required = [
             'program_name', 'funding_agency', 'created_by'
         ];
@@ -1174,7 +1174,7 @@ class ResearchInnovationModule extends ServiceModule {
         }
     }
 
-    private function validateResearchProposalData($data) {
+    protected function validateResearchProposalData($data) {
         $required = [
             'program_id', 'principal_investigator_id', 'pi_name',
             'proposal_title', 'proposal_abstract', 'research_field',
@@ -1188,7 +1188,7 @@ class ResearchInnovationModule extends ServiceModule {
         }
     }
 
-    private function validateInnovationProgramData($data) {
+    protected function validateInnovationProgramData($data) {
         $required = [
             'program_name', 'created_by'
         ];
@@ -1200,7 +1200,7 @@ class ResearchInnovationModule extends ServiceModule {
         }
     }
 
-    private function validateStartupApplicationData($data) {
+    protected function validateStartupApplicationData($data) {
         $required = [
             'program_id', 'company_name', 'founder_name',
             'innovation_summary', 'submission_date', 'created_by'
@@ -1213,7 +1213,7 @@ class ResearchInnovationModule extends ServiceModule {
         }
     }
 
-    private function validateIPData($data) {
+    protected function validateIPData($data) {
         $required = [
             'owner_id', 'ip_type', 'ip_title', 'filing_date', 'created_by'
         ];
@@ -1225,7 +1225,7 @@ class ResearchInnovationModule extends ServiceModule {
         }
     }
 
-    private function validateTechnologyTransferData($data) {
+    protected function validateTechnologyTransferData($data) {
         $required = [
             'ip_id', 'transfer_type', 'transfer_title', 'created_by'
         ];
@@ -1237,7 +1237,7 @@ class ResearchInnovationModule extends ServiceModule {
         }
     }
 
-    private function validateInnovationHubData($data) {
+    protected function validateInnovationHubData($data) {
         $required = [
             'hub_name', 'created_by'
         ];
@@ -1249,7 +1249,7 @@ class ResearchInnovationModule extends ServiceModule {
         }
     }
 
-    private function validateInnovationChallengeData($data) {
+    protected function validateInnovationChallengeData($data) {
         $required = [
             'challenge_title', 'created_by'
         ];
@@ -1261,7 +1261,7 @@ class ResearchInnovationModule extends ServiceModule {
         }
     }
 
-    private function validateResearchCollaborationData($data) {
+    protected function validateResearchCollaborationData($data) {
         $required = [
             'collaboration_title', 'research_field', 'lead_organization', 'created_by'
         ];
@@ -1273,61 +1273,61 @@ class ResearchInnovationModule extends ServiceModule {
         }
     }
 
-    private function generateProgramCode() {
+    protected function generateProgramCode() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "RFP{$date}{$random}";
     }
 
-    private function generateProposalNumber() {
+    protected function generateProposalNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "PROP{$date}{$random}";
     }
 
-    private function generateInnovationProgramCode() {
+    protected function generateInnovationProgramCode() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "INNO{$date}{$random}";
     }
 
-    private function generateStartupApplicationNumber() {
+    protected function generateStartupApplicationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "START{$date}{$random}";
     }
 
-    private function generateIPNumber() {
+    protected function generateIPNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "IP{$date}{$random}";
     }
 
-    private function generateTransferNumber() {
+    protected function generateTransferNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "TRANS{$date}{$random}";
     }
 
-    private function generateHubCode() {
+    protected function generateHubCode() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "HUB{$date}{$random}";
     }
 
-    private function generateChallengeCode() {
+    protected function generateChallengeCode() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "CHAL{$date}{$random}";
     }
 
-    private function generateCollaborationNumber() {
+    protected function generateCollaborationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "COLLAB{$date}{$random}";
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

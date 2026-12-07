@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class VeteransModule extends ServiceModule {
-    private $db;
-    private $config;
+class VeteransModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class VeteransModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS veterans_registrations (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -459,7 +459,7 @@ class VeteransModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup veterans registration workflow
         $registrationWorkflow = [
             'name' => 'Veterans Registration Process',
@@ -536,7 +536,7 @@ class VeteransModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/benefits_workflow.json', json_encode($benefitsWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/service_records',
             __DIR__ . '/uploads/medical_records',
@@ -553,7 +553,7 @@ class VeteransModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'veterans_support_services',
             'veterans_education_benefits',
@@ -849,7 +849,7 @@ class VeteransModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateVeteranRegistrationData($data) {
+    protected function validateVeteranRegistrationData($data) {
         $required = [
             'user_id', 'first_name', 'last_name', 'date_of_birth',
             'gender', 'email', 'phone', 'address', 'service_branch',
@@ -882,7 +882,7 @@ class VeteransModule extends ServiceModule {
         }
     }
 
-    private function validateBenefitsApplicationData($data) {
+    protected function validateBenefitsApplicationData($data) {
         $required = ['veteran_id', 'benefit_type', 'application_date', 'created_by'];
 
         foreach ($required as $field) {
@@ -892,7 +892,7 @@ class VeteransModule extends ServiceModule {
         }
     }
 
-    private function validateHealthcareAppointmentData($data) {
+    protected function validateHealthcareAppointmentData($data) {
         $required = [
             'veteran_id', 'appointment_date', 'appointment_time',
             'facility_name', 'provider_name', 'appointment_type', 'created_by'
@@ -913,7 +913,7 @@ class VeteransModule extends ServiceModule {
         }
     }
 
-    private function validateCounselingSessionData($data) {
+    protected function validateCounselingSessionData($data) {
         $required = [
             'veteran_id', 'counselor_id', 'session_date', 'session_time', 'created_by'
         ];
@@ -933,7 +933,7 @@ class VeteransModule extends ServiceModule {
         }
     }
 
-    private function validateHousingAssistanceData($data) {
+    protected function validateHousingAssistanceData($data) {
         $required = ['veteran_id', 'assistance_type', 'application_date', 'created_by'];
 
         foreach ($required as $field) {
@@ -943,7 +943,7 @@ class VeteransModule extends ServiceModule {
         }
     }
 
-    private function validateEducationBenefitsData($data) {
+    protected function validateEducationBenefitsData($data) {
         $required = ['veteran_id', 'benefit_type', 'application_date', 'created_by'];
 
         foreach ($required as $field) {
@@ -953,84 +953,84 @@ class VeteransModule extends ServiceModule {
         }
     }
 
-    private function generateVeteranNumber() {
+    protected function generateVeteranNumber() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "VET{$date}{$random}";
     }
 
-    private function generateBenefitsApplicationNumber() {
+    protected function generateBenefitsApplicationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "BEN{$date}{$random}";
     }
 
-    private function generateHealthcareAppointmentNumber() {
+    protected function generateHealthcareAppointmentNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "HCA{$date}{$random}";
     }
 
-    private function generateCounselingSessionNumber() {
+    protected function generateCounselingSessionNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "SES{$date}{$random}";
     }
 
-    private function generateHousingAssistanceNumber() {
+    protected function generateHousingAssistanceNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "HOU{$date}{$random}";
     }
 
-    private function generateEducationBenefitNumber() {
+    protected function generateEducationBenefitNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "EDU{$date}{$random}";
     }
 
-    private function hasAccessToVeteranRecord($veteran, $userId) {
+    protected function hasAccessToVeteranRecord($veteran, $userId) {
         // Check if user is the veteran, authorized representative, or has administrative access
         // This would integrate with the identity services module
         return true; // Simplified for now
     }
 
-    private function getVeteranBenefitsApplications($veteranId) {
+    protected function getVeteranBenefitsApplications($veteranId) {
         $sql = "SELECT * FROM veterans_benefits_applications WHERE veteran_id = ? ORDER BY application_date DESC";
         return $this->db->fetchAll($sql, [$veteranId]);
     }
 
-    private function getVeteranHealthcareAppointments($veteranId) {
+    protected function getVeteranHealthcareAppointments($veteranId) {
         $sql = "SELECT * FROM veterans_healthcare_appointments WHERE veteran_id = ? ORDER BY appointment_date DESC";
         return $this->db->fetchAll($sql, [$veteranId]);
     }
 
-    private function getVeteranCounselingSessions($veteranId) {
+    protected function getVeteranCounselingSessions($veteranId) {
         $sql = "SELECT * FROM veterans_counseling_sessions WHERE veteran_id = ? ORDER BY session_date DESC";
         return $this->db->fetchAll($sql, [$veteranId]);
     }
 
-    private function getVeteranServiceRecords($veteranId) {
+    protected function getVeteranServiceRecords($veteranId) {
         $sql = "SELECT * FROM veterans_service_records WHERE veteran_id = ? ORDER BY record_date DESC";
         return $this->db->fetchAll($sql, [$veteranId]);
     }
 
-    private function getVeteranHousingAssistance($veteranId) {
+    protected function getVeteranHousingAssistance($veteranId) {
         $sql = "SELECT * FROM veterans_housing_assistance WHERE veteran_id = ? ORDER BY application_date DESC";
         return $this->db->fetchAll($sql, [$veteranId]);
     }
 
-    private function getVeteranEducationBenefits($veteranId) {
+    protected function getVeteranEducationBenefits($veteranId) {
         $sql = "SELECT * FROM veterans_education_benefits WHERE veteran_id = ? ORDER BY application_date DESC";
         return $this->db->fetchAll($sql, [$veteranId]);
     }
 
-    private function getVeteranSupportServices($veteranId) {
+    protected function getVeteranSupportServices($veteranId) {
         $sql = "SELECT * FROM veterans_support_services WHERE veteran_id = ? ORDER BY requested_date DESC";
         return $this->db->fetchAll($sql, [$veteranId]);
     }
 
-    private function validateDocument($file, $recordType) {
+    protected function validateDocument($file, $recordType) {
         $allowedTypes = [
             'dd214' => ['application/pdf', 'image/jpeg', 'image/png'],
             'service_medical' => ['application/pdf', 'image/jpeg', 'image/png'],
@@ -1050,13 +1050,13 @@ class VeteransModule extends ServiceModule {
         }
     }
 
-    private function generateFileName($veteranId, $recordType, $originalName) {
+    protected function generateFileName($veteranId, $recordType, $originalName) {
         $extension = pathinfo($originalName, PATHINFO_EXTENSION);
         $timestamp = date('Ymd_His');
         return "veteran_{$veteranId}_{$recordType}_{$timestamp}.{$extension}";
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);

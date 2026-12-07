@@ -6,13 +6,13 @@
 
 require_once __DIR__ . '/../ServiceModule.php';
 
-class HigherEducationModule extends ServiceModule {
-    private $db;
-    private $config;
+class HigherEducationModule extends \Modules\ServiceModule {
+    protected $db;
+    protected array $config = [];
 
     public function __construct($db = null) {
         parent::__construct();
-        $this->db = $db ?: new Database();
+        $this->db = $db ?: \Core\Database::getInstance();
         $this->config = $this->loadConfig();
     }
 
@@ -31,19 +31,19 @@ class HigherEducationModule extends ServiceModule {
         ];
     }
 
-    public function install() {
+    public function install(): bool {
         $this->createTables();
         $this->setupWorkflows();
         $this->createDirectories();
         return true;
     }
 
-    public function uninstall() {
+    public function uninstall(): bool {
         $this->dropTables();
         return true;
     }
 
-    private function createTables() {
+    protected function createTables() {
         $sql = "
             CREATE TABLE IF NOT EXISTS university_institutions (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -500,7 +500,7 @@ class HigherEducationModule extends ServiceModule {
         $this->db->query($sql);
     }
 
-    private function setupWorkflows() {
+    protected function setupWorkflows() {
         // Setup university admissions workflow
         $admissionsWorkflow = [
             'name' => 'University Admissions Process',
@@ -587,7 +587,7 @@ class HigherEducationModule extends ServiceModule {
         file_put_contents(__DIR__ . '/config/research_workflow.json', json_encode($researchWorkflow, JSON_PRETTY_PRINT));
     }
 
-    private function createDirectories() {
+    protected function createDirectories(): void {
         $directories = [
             __DIR__ . '/uploads/applications',
             __DIR__ . '/uploads/transcripts',
@@ -604,7 +604,7 @@ class HigherEducationModule extends ServiceModule {
         }
     }
 
-    private function dropTables() {
+    protected function dropTables() {
         $tables = [
             'alumni_network',
             'international_student_services',
@@ -1049,7 +1049,7 @@ class HigherEducationModule extends ServiceModule {
     }
 
     // Helper Methods
-    private function validateUniversityData($data) {
+    protected function validateUniversityData($data) {
         $required = [
             'institution_name', 'institution_type', 'address', 'created_by'
         ];
@@ -1061,7 +1061,7 @@ class HigherEducationModule extends ServiceModule {
         }
     }
 
-    private function validateAcademicProgramData($data) {
+    protected function validateAcademicProgramData($data) {
         $required = [
             'institution_id', 'program_name', 'program_level', 'program_type', 'created_by'
         ];
@@ -1073,7 +1073,7 @@ class HigherEducationModule extends ServiceModule {
         }
     }
 
-    private function validateStudentApplicationData($data) {
+    protected function validateStudentApplicationData($data) {
         $required = [
             'student_id', 'program_id', 'application_date', 'created_by'
         ];
@@ -1085,7 +1085,7 @@ class HigherEducationModule extends ServiceModule {
         }
     }
 
-    private function validateFinancialAidData($data) {
+    protected function validateFinancialAidData($data) {
         $required = [
             'student_id', 'aid_type', 'award_amount', 'created_by'
         ];
@@ -1097,7 +1097,7 @@ class HigherEducationModule extends ServiceModule {
         }
     }
 
-    private function validateResearchGrantData($data) {
+    protected function validateResearchGrantData($data) {
         $required = [
             'principal_investigator_id', 'grant_title', 'grant_description',
             'research_field', 'requested_amount', 'application_date', 'created_by'
@@ -1110,7 +1110,7 @@ class HigherEducationModule extends ServiceModule {
         }
     }
 
-    private function validateStudentLoanData($data) {
+    protected function validateStudentLoanData($data) {
         $required = [
             'student_id', 'loan_amount', 'created_by'
         ];
@@ -1122,7 +1122,7 @@ class HigherEducationModule extends ServiceModule {
         }
     }
 
-    private function validateScholarshipData($data) {
+    protected function validateScholarshipData($data) {
         $required = [
             'scholarship_name', 'award_amount', 'created_by'
         ];
@@ -1134,7 +1134,7 @@ class HigherEducationModule extends ServiceModule {
         }
     }
 
-    private function validateInternationalStudentData($data) {
+    protected function validateInternationalStudentData($data) {
         $required = [
             'student_id', 'visa_type', 'created_by'
         ];
@@ -1146,7 +1146,7 @@ class HigherEducationModule extends ServiceModule {
         }
     }
 
-    private function validateAlumniData($data) {
+    protected function validateAlumniData($data) {
         $required = [
             'individual_id', 'created_by'
         ];
@@ -1158,77 +1158,77 @@ class HigherEducationModule extends ServiceModule {
         }
     }
 
-    private function generateInstitutionCode() {
+    protected function generateInstitutionCode() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "UNI{$date}{$random}";
     }
 
-    private function generateProgramCode() {
+    protected function generateProgramCode() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "PROG{$date}{$random}";
     }
 
-    private function generateApplicationNumber() {
+    protected function generateApplicationNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "APP{$date}{$random}";
     }
 
-    private function generateAidNumber() {
+    protected function generateAidNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "AID{$date}{$random}";
     }
 
-    private function generateResearchGrantNumber() {
+    protected function generateResearchGrantNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "RES{$date}{$random}";
     }
 
-    private function generateLoanNumber() {
+    protected function generateLoanNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "LOAN{$date}{$random}";
     }
 
-    private function generateScholarshipCode() {
+    protected function generateScholarshipCode() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "SCH{$date}{$random}";
     }
 
-    private function generateServiceNumber() {
+    protected function generateServiceNumber() {
         $date = date('Ymd');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "ISS{$date}{$random}";
     }
 
-    private function generateAlumniId() {
+    protected function generateAlumniId() {
         $date = date('Y');
         $random = strtoupper(substr(md5(uniqid()), 0, 6));
         return "ALUM{$date}{$random}";
     }
 
-    private function hasAccessToApplication($application, $userId) {
+    protected function hasAccessToApplication($application, $userId) {
         // Check if user is the student or has administrative access
         // This would integrate with the identity services module
         return true; // Simplified for now
     }
 
-    private function getApplicationProgram($programId) {
+    protected function getApplicationProgram($programId) {
         $sql = "SELECT * FROM academic_programs WHERE id = ?";
         return $this->db->fetch($sql, [$programId]);
     }
 
-    private function getApplicationFinancialAid($applicationId) {
+    protected function getApplicationFinancialAid($applicationId) {
         $sql = "SELECT * FROM student_financial_aid WHERE application_id = ? ORDER BY created_at DESC";
         return $this->db->fetchAll($sql, [$applicationId]);
     }
 
-    private function loadConfig() {
+    protected function loadConfig() {
         $configFile = __DIR__ . '/config/module.json';
         if (file_exists($configFile)) {
             return json_decode(file_get_contents($configFile), true);
