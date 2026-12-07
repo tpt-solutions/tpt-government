@@ -26,27 +26,27 @@ class AuthControllerTest extends TestCase
     /**
      * @var AuthController
      */
-    private AuthController $authController;
+    private ?AuthController $authController = null;
 
     /**
      * @var Database
      */
-    private Database $database;
+    private ?Database $database = null;
 
     /**
      * @var PDO
      */
-    private PDO $pdo;
+    private ?PDO $pdo = null;
 
     /**
      * @var Request
      */
-    private Request $request;
+    private ?Request $request = null;
 
     /**
      * @var Response
      */
-    private Response $response;
+    private ?Response $response = null;
 
     /**
      * Set up test environment
@@ -130,6 +130,17 @@ class AuthControllerTest extends TestCase
     /**
      * Tear down test environment
      */
+    /**
+     * Controllers take a DI container; resolve the mocks through it.
+     */
+    private function container(): \Core\DependencyInjection\Container
+    {
+        $container = new \Core\DependencyInjection\Container();
+        $container->singleton(Request::class, fn () => $this->request);
+        $container->singleton(Response::class, fn () => $this->response);
+        $container->singleton('database', fn () => $this->database);
+        return $container;
+    }
     protected function tearDown(): void
     {
         $this->pdo = null;
@@ -153,7 +164,7 @@ class AuthControllerTest extends TestCase
 
         // Mock validation to return valid
         $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->database, $this->request, $this->response])
+            ->setConstructorArgs([$this->container()])
             ->onlyMethods(['validate', 'success', 'error', 'logAction'])
             ->getMock();
 
@@ -190,7 +201,7 @@ class AuthControllerTest extends TestCase
 
         // Mock validation to return valid
         $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->database, $this->request, $this->response])
+            ->setConstructorArgs([$this->container()])
             ->onlyMethods(['validate', 'success', 'error', 'logAction'])
             ->getMock();
 
@@ -215,7 +226,7 @@ class AuthControllerTest extends TestCase
     {
         // Mock validation to return invalid
         $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->database, $this->request, $this->response])
+            ->setConstructorArgs([$this->container()])
             ->onlyMethods(['validate', 'error'])
             ->getMock();
 
@@ -235,7 +246,7 @@ class AuthControllerTest extends TestCase
     public function testLogout(): void
     {
         $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->database, $this->request, $this->response])
+            ->setConstructorArgs([$this->container()])
             ->onlyMethods(['getCurrentUserId', 'success', 'logAction'])
             ->getMock();
 
@@ -259,7 +270,7 @@ class AuthControllerTest extends TestCase
     public function testSessionEndpointWhenAuthenticated(): void
     {
         $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->database, $this->request, $this->response])
+            ->setConstructorArgs([$this->container()])
             ->onlyMethods(['isAuthenticated', 'getCurrentUser', 'json'])
             ->getMock();
 
@@ -293,7 +304,7 @@ class AuthControllerTest extends TestCase
     public function testSessionEndpointWhenNotAuthenticated(): void
     {
         $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->database, $this->request, $this->response])
+            ->setConstructorArgs([$this->container()])
             ->onlyMethods(['isAuthenticated', 'error'])
             ->getMock();
 
@@ -321,7 +332,7 @@ class AuthControllerTest extends TestCase
 
         // Mock validation to return valid
         $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->database, $this->request, $this->response])
+            ->setConstructorArgs([$this->container()])
             ->onlyMethods(['validate', 'success', 'error', 'logAction'])
             ->getMock();
 
@@ -356,7 +367,7 @@ class AuthControllerTest extends TestCase
 
         // Mock validation to return valid
         $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->database, $this->request, $this->response])
+            ->setConstructorArgs([$this->container()])
             ->onlyMethods(['validate', 'success', 'error', 'logAction'])
             ->getMock();
 
@@ -403,7 +414,7 @@ class AuthControllerTest extends TestCase
 
         // Mock validation to return valid
         $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->database, $this->request, $this->response])
+            ->setConstructorArgs([$this->container()])
             ->onlyMethods(['validate', 'success', 'error', 'logAction'])
             ->getMock();
 
@@ -443,7 +454,7 @@ class AuthControllerTest extends TestCase
 
         // Mock validation to return valid
         $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->database, $this->request, $this->response])
+            ->setConstructorArgs([$this->container()])
             ->onlyMethods(['validate', 'success', 'error', 'logAction'])
             ->getMock();
 
@@ -479,7 +490,7 @@ class AuthControllerTest extends TestCase
     public function testSessionDataStructure(): void
     {
         $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->database, $this->request, $this->response])
+            ->setConstructorArgs([$this->container()])
             ->onlyMethods(['isAuthenticated', 'getCurrentUser', 'json'])
             ->getMock();
 

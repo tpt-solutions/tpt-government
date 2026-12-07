@@ -114,11 +114,12 @@ function cleanupTestData(PDO $pdo): void
 function createTestUser(PDO $pdo, array $userData = []): int
 {
     $defaults = [
-        'username' => 'testuser',
+        'name' => 'Test User',
         'email' => 'test@example.com',
         'password_hash' => password_hash('password123', PASSWORD_DEFAULT),
         'role' => 'user',
-        'status' => 'active',
+        'roles' => json_encode(['user']),
+        'active' => 1,
         'created_at' => date('Y-m-d H:i:s'),
         'updated_at' => date('Y-m-d H:i:s')
     ];
@@ -126,16 +127,17 @@ function createTestUser(PDO $pdo, array $userData = []): int
     $data = array_merge($defaults, $userData);
 
     $stmt = $pdo->prepare("
-        INSERT INTO users (username, email, password_hash, role, status, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO users (name, email, password_hash, role, roles, active, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ");
 
     $stmt->execute([
-        $data['username'],
+        $data['name'],
         $data['email'],
         $data['password_hash'],
         $data['role'],
-        $data['status'],
+        $data['roles'],
+        $data['active'],
         $data['created_at'],
         $data['updated_at']
     ]);

@@ -8,6 +8,8 @@
 
 namespace TPT\Core;
 
+use Core\Database;
+
 class OAuthManager
 {
     /**

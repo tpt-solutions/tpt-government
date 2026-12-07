@@ -27,27 +27,27 @@ class ApiControllerTest extends TestCase
     /**
      * @var ApiController
      */
-    private ApiController $apiController;
+    private ?ApiController $apiController = null;
 
     /**
      * @var Database
      */
-    private Database $database;
+    private ?Database $database = null;
 
     /**
      * @var PDO
      */
-    private PDO $pdo;
+    private ?PDO $pdo = null;
 
     /**
      * @var Request
      */
-    private Request $request;
+    private ?Request $request = null;
 
     /**
      * @var Response
      */
-    private Response $response;
+    private ?Response $response = null;
 
     /**
      * Set up test environment
@@ -102,6 +102,17 @@ class ApiControllerTest extends TestCase
     /**
      * Tear down test environment
      */
+    /**
+     * Controllers take a DI container; resolve the mocks through it.
+     */
+    private function container(): \Core\DependencyInjection\Container
+    {
+        $container = new \Core\DependencyInjection\Container();
+        $container->singleton(Request::class, fn () => $this->request);
+        $container->singleton(Response::class, fn () => $this->response);
+        $container->singleton('database', fn () => $this->database);
+        return $container;
+    }
     protected function tearDown(): void
     {
         $this->pdo = null;
@@ -185,7 +196,7 @@ class ApiControllerTest extends TestCase
     {
         // Mock hasRole method to return true for admin
         $apiController = $this->getMockBuilder(ApiController::class)
-            ->setConstructorArgs([$this->database, $this->request, $this->response])
+            ->setConstructorArgs([$this->container()])
             ->onlyMethods(['hasRole'])
             ->getMock();
 
@@ -214,7 +225,7 @@ class ApiControllerTest extends TestCase
     {
         // Mock hasRole method to return false for admin
         $apiController = $this->getMockBuilder(ApiController::class)
-            ->setConstructorArgs([$this->database, $this->request, $this->response])
+            ->setConstructorArgs([$this->container()])
             ->onlyMethods(['hasRole', 'error'])
             ->getMock();
 
