@@ -1,3 +1,0 @@
-Auth Controller (TPT\Tests\Integration\AuthController)
- [ ] Successful login
-

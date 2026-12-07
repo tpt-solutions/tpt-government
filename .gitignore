@@ -65,3 +65,7 @@ docker/nginx/ssl/*.key
 
 # Real Kubernetes secrets: copy k8s/secrets.example.yaml and fill in values
 k8s/secrets.yaml
+
+# PHPUnit generated output
+tests/_output/
+.phpunit.cache/
