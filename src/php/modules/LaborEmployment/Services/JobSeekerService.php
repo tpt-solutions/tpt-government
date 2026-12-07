@@ -233,7 +233,7 @@ class JobSeekerService
             $db = Database::getInstance();
 
             $sql = "DELETE FROM job_seekers WHERE seeker_id = ?";
-            return $db->query($sql, [$seekerId]);
+            return $db->run($sql, [$seekerId]);
         } catch (\Exception $e) {
             error_log("Error deleting job seeker: " . $e->getMessage());
             return false;
@@ -276,7 +276,7 @@ class JobSeekerService
                 $seeker['notes']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving job seeker: " . $e->getMessage());
             return false;

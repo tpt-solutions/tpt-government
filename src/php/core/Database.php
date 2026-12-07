@@ -213,6 +213,21 @@ class Database
     }
 
     /**
+     * Run a statement that does not need its rows (INSERT, UPDATE, DELETE, DDL).
+     *
+     * Returns bool so it can be returned from a method declared `: bool`. Returning
+     * query()'s PDOStatement from such a method raises a TypeError, which is not an
+     * \Exception and so escaped the callers' catch blocks.
+     *
+     * @throws \Exception If the statement fails
+     */
+    public function run(string $query, array $params = []): bool
+    {
+        $this->query($query, $params);
+        return true;
+    }
+
+    /**
      * PDO binds false as '' and true as '1'. MySQL rejects '' for integer columns,
      * so booleans are passed as 1 and 0.
      *

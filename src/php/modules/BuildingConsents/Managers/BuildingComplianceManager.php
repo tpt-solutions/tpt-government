@@ -179,7 +179,7 @@ class BuildingComplianceManager
             $params[] = $complianceId;
 
             $sql = "UPDATE building_compliance SET " . implode(', ', $setParts) . " WHERE id = ?";
-            return $this->db->query($sql, $params);
+            return $this->db->run($sql, $params);
         } catch (Exception $e) {
             error_log("Error updating compliance: " . $e->getMessage());
             return false;

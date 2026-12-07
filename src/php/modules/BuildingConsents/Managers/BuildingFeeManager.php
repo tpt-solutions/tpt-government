@@ -226,7 +226,7 @@ class BuildingFeeManager
     {
         try {
             $sql = "UPDATE building_fees SET status = ?, payment_date = ?, payment_method = ? WHERE invoice_number = ?";
-            return $this->db->query($sql, [$status, $paymentDate, $paymentMethod, $invoiceNumber]);
+            return $this->db->run($sql, [$status, $paymentDate, $paymentMethod, $invoiceNumber]);
         } catch (Exception $e) {
             error_log("Error updating fee status: " . $e->getMessage());
             return false;

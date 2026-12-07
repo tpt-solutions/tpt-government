@@ -761,7 +761,7 @@ class PerformanceOptimizer
      */
     private function getUserRoles(): array
     {
-        return $this->database->query('SELECT id, name, permissions FROM user_roles');
+        return $this->database->select('SELECT id, name, permissions FROM user_roles');
     }
 
     /**

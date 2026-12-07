@@ -996,7 +996,7 @@ class StatisticsModule extends ServiceModule
                 $household['response_status']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving household: " . $e->getMessage());
             return false;
@@ -1039,7 +1039,7 @@ class StatisticsModule extends ServiceModule
                 $person['internet_access']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving person: " . $e->getMessage());
             return false;
@@ -1092,7 +1092,7 @@ class StatisticsModule extends ServiceModule
                 $response['completion_time_minutes']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving survey response: " . $e->getMessage());
             return false;
@@ -1121,7 +1121,7 @@ class StatisticsModule extends ServiceModule
 
                 // Update survey response rate
                 $sql = "UPDATE statistical_surveys SET response_rate = ? WHERE survey_id = ?";
-                return $db->query($sql, [$responseRate, $surveyId]);
+                return $db->run($sql, [$responseRate, $surveyId]);
             }
 
             return false;
@@ -1163,7 +1163,7 @@ class StatisticsModule extends ServiceModule
                 $report['limitations']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving statistical report: " . $e->getMessage());
             return false;

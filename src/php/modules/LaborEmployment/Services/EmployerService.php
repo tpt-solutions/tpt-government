@@ -265,7 +265,7 @@ class EmployerService
             $db = Database::getInstance();
 
             $sql = "DELETE FROM employers WHERE employer_id = ?";
-            return $db->query($sql, [$employerId]);
+            return $db->run($sql, [$employerId]);
         } catch (\Exception $e) {
             error_log("Error deleting employer: " . $e->getMessage());
             return false;
@@ -352,7 +352,7 @@ class EmployerService
                 $employer['notes']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving employer: " . $e->getMessage());
             return false;

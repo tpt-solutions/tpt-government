@@ -1080,7 +1080,7 @@ class TrafficParkingModule extends ServiceModule
                 $ticket['notes']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving traffic ticket: " . $e->getMessage());
             return false;
@@ -1118,7 +1118,7 @@ class TrafficParkingModule extends ServiceModule
                 $violation['notes']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving parking violation: " . $e->getMessage());
             return false;
@@ -1170,7 +1170,7 @@ class TrafficParkingModule extends ServiceModule
                 $sql = "UPDATE parking_violations SET status = ? WHERE violation_number = ?";
             }
 
-            return $db->query($sql, [$status, $ticketNumber]);
+            return $db->run($sql, [$status, $ticketNumber]);
         } catch (\Exception $e) {
             error_log("Error updating ticket status: " . $e->getMessage());
             return false;
@@ -1191,7 +1191,7 @@ class TrafficParkingModule extends ServiceModule
                 $sql = "UPDATE parking_violations SET payment_date = ? WHERE violation_number = ?";
             }
 
-            return $db->query($sql, [$date, $ticketNumber]);
+            return $db->run($sql, [$date, $ticketNumber]);
         } catch (\Exception $e) {
             error_log("Error updating ticket payment date: " . $e->getMessage());
             return false;
@@ -1221,11 +1221,11 @@ class TrafficParkingModule extends ServiceModule
                     $params = [$newTotal, date('Y-m-d H:i:s'), date('Y-m-d'), $licensePlate];
                 }
 
-                return $db->query($sql, $params);
+                return $db->run($sql, $params);
             } else {
                 // Create new record
                 $sql = "INSERT INTO driver_license_points (license_number, total_points, last_violation_date) VALUES (?, ?, ?)";
-                return $db->query($sql, [$licensePlate, $points, date('Y-m-d H:i:s')]);
+                return $db->run($sql, [$licensePlate, $points, date('Y-m-d H:i:s')]);
             }
         } catch (\Exception $e) {
             error_log("Error updating driver points: " . $e->getMessage());
@@ -1300,7 +1300,7 @@ class TrafficParkingModule extends ServiceModule
                 $appeal['status']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving ticket appeal: " . $e->getMessage());
             return false;
@@ -1346,7 +1346,7 @@ class TrafficParkingModule extends ServiceModule
                 $appealId
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error updating appeal decision: " . $e->getMessage());
             return false;
@@ -1452,7 +1452,7 @@ class TrafficParkingModule extends ServiceModule
                 ];
             }
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error updating court integration: " . $e->getMessage());
             return false;

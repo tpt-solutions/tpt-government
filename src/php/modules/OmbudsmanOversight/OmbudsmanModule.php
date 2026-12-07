@@ -902,7 +902,7 @@ class OmbudsmanModule extends ServiceModule
                 $complaint['submitted_date']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving complaint: " . $e->getMessage());
             return false;
@@ -1044,7 +1044,7 @@ class OmbudsmanModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "UPDATE complaints SET status = ? WHERE complaint_id = ?";
-            return $db->query($sql, [$status, $complaintId]);
+            return $db->run($sql, [$status, $complaintId]);
         } catch (\Exception $e) {
             error_log("Error updating complaint status: " . $e->getMessage());
             return false;
@@ -1076,7 +1076,7 @@ class OmbudsmanModule extends ServiceModule
                 $appeal['documents']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving appeal: " . $e->getMessage());
             return false;
@@ -1102,7 +1102,7 @@ class OmbudsmanModule extends ServiceModule
                 $caseId
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error updating complaint feedback: " . $e->getMessage());
             return false;

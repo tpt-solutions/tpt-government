@@ -1029,7 +1029,7 @@ class ElectoralModule extends ServiceModule
                 $voter['notes']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving voter: " . $e->getMessage());
             return false;
@@ -1065,7 +1065,7 @@ class ElectoralModule extends ServiceModule
                 $election['results']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving election: " . $e->getMessage());
             return false;
@@ -1104,7 +1104,7 @@ class ElectoralModule extends ServiceModule
                 $candidate['status']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving candidate: " . $e->getMessage());
             return false;
@@ -1138,7 +1138,7 @@ class ElectoralModule extends ServiceModule
                 $vote['status']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving vote: " . $e->getMessage());
             return false;
@@ -1219,7 +1219,7 @@ class ElectoralModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "UPDATE elections SET total_votes_cast = total_votes_cast + 1 WHERE election_id = ?";
-            return $db->query($sql, [$electionId]);
+            return $db->run($sql, [$electionId]);
         } catch (\Exception $e) {
             error_log("Error incrementing election vote count: " . $e->getMessage());
             return false;

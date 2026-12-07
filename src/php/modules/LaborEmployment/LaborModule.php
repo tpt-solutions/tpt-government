@@ -1023,7 +1023,7 @@ class LaborModule extends ServiceModule
                 $seeker['notes']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving job seeker: " . $e->getMessage());
             return false;
@@ -1059,7 +1059,7 @@ class LaborModule extends ServiceModule
                 $employer['notes']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving employer: " . $e->getMessage());
             return false;
@@ -1100,7 +1100,7 @@ class LaborModule extends ServiceModule
                 $job['notes']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving job posting: " . $e->getMessage());
             return false;
@@ -1138,7 +1138,7 @@ class LaborModule extends ServiceModule
                 $application['feedback']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving job application: " . $e->getMessage());
             return false;
@@ -1203,7 +1203,7 @@ class LaborModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "UPDATE job_postings SET applications_count = applications_count + 1 WHERE job_id = ?";
-            return $db->query($sql, [$jobId]);
+            return $db->run($sql, [$jobId]);
         } catch (\Exception $e) {
             error_log("Error incrementing job application count: " . $e->getMessage());
             return false;
@@ -1219,7 +1219,7 @@ class LaborModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "UPDATE training_programs SET enrolled_count = enrolled_count + 1 WHERE program_id = ?";
-            return $db->query($sql, [$programId]);
+            return $db->run($sql, [$programId]);
         } catch (\Exception $e) {
             error_log("Error incrementing training enrollment: " . $e->getMessage());
             return false;

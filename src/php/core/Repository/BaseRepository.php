@@ -189,7 +189,7 @@ abstract class BaseRepository
 
             $sql = "UPDATE {$this->table} SET " . implode(', ', $setParts) . " WHERE {$this->primaryKey} = ?";
 
-            return $this->db->query($sql, $params);
+            return $this->db->run($sql, $params);
         } catch (Exception $e) {
             error_log("Error updating record in {$this->table}: " . $e->getMessage());
             return false;
@@ -203,7 +203,7 @@ abstract class BaseRepository
     {
         try {
             $sql = "DELETE FROM {$this->table} WHERE {$this->primaryKey} = ?";
-            return $this->db->query($sql, [$id]);
+            return $this->db->run($sql, [$id]);
         } catch (Exception $e) {
             error_log("Error deleting record from {$this->table}: " . $e->getMessage());
             return false;

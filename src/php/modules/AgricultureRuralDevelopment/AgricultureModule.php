@@ -489,7 +489,7 @@ class AgricultureModule extends ServiceModule
                 $farm['notes']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving farm registration: " . $e->getMessage());
             return false;
@@ -523,7 +523,7 @@ class AgricultureModule extends ServiceModule
                 $subsidy['notes']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving subsidy application: " . $e->getMessage());
             return false;

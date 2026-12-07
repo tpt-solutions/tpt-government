@@ -704,7 +704,7 @@ class InspectionManager
             $params[] = $inspectionId;
 
             $sql = "UPDATE building_inspections SET " . implode(', ', $setParts) . " WHERE id = ?";
-            return $this->database->query($sql, $params) !== false;
+            return $this->database->run($sql, $params) !== false;
         } catch (\Exception $e) {
             error_log("Error updating inspection: " . $e->getMessage());
             return false;
@@ -719,7 +719,7 @@ class InspectionManager
             }
 
             $sql = "UPDATE building_inspections SET follow_up_required = TRUE, follow_up_date = ? WHERE id = ?";
-            return $this->database->query($sql, [$followUpDate, $inspectionId]) !== false;
+            return $this->database->run($sql, [$followUpDate, $inspectionId]) !== false;
         } catch (\Exception $e) {
             error_log("Error scheduling follow-up inspection: " . $e->getMessage());
             return false;

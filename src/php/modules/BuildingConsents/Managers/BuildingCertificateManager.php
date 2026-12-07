@@ -600,7 +600,7 @@ class BuildingCertificateManager
                 $certificate['status']
             ];
 
-            return $this->db->query($sql, $params);
+            return $this->db->run($sql, $params);
         } catch (Exception $e) {
             error_log("Error saving building certificate: " . $e->getMessage());
             return false;
@@ -629,7 +629,7 @@ class BuildingCertificateManager
             $params[] = $certificateNumber;
 
             $sql = "UPDATE building_certificates SET " . implode(', ', $setParts) . " WHERE certificate_number = ?";
-            return $this->db->query($sql, $params);
+            return $this->db->run($sql, $params);
         } catch (Exception $e) {
             error_log("Error updating certificate: " . $e->getMessage());
             return false;

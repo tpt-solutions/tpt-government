@@ -343,7 +343,7 @@ class BuildingConsentApplicationManager
             $params[] = $applicationId;
 
             $sql = "UPDATE building_consent_applications SET " . implode(', ', $setParts) . " WHERE application_id = ?";
-            return $this->db->query($sql, $params);
+            return $this->db->run($sql, $params);
         } catch (Exception $e) {
             error_log("Error updating application: " . $e->getMessage());
             return false;
@@ -460,7 +460,7 @@ class BuildingConsentApplicationManager
                 $application['notes']
             ];
 
-            return $this->db->query($sql, $params);
+            return $this->db->run($sql, $params);
         } catch (Exception $e) {
             error_log("Error saving building consent application: " . $e->getMessage());
             return false;
@@ -474,7 +474,7 @@ class BuildingConsentApplicationManager
     {
         try {
             $sql = "UPDATE building_consent_applications SET status = ? WHERE application_id = ?";
-            return $this->db->query($sql, [$status, $applicationId]);
+            return $this->db->run($sql, [$status, $applicationId]);
         } catch (Exception $e) {
             error_log("Error updating application status: " . $e->getMessage());
             return false;
@@ -488,7 +488,7 @@ class BuildingConsentApplicationManager
     {
         try {
             $sql = "UPDATE building_consent_applications SET lodgement_date = ? WHERE application_id = ?";
-            return $this->db->query($sql, [$date, $applicationId]);
+            return $this->db->run($sql, [$date, $applicationId]);
         } catch (Exception $e) {
             error_log("Error updating application lodgement date: " . $e->getMessage());
             return false;
@@ -506,7 +506,7 @@ class BuildingConsentApplicationManager
             $updatedNotes = $currentNotes ? $currentNotes . "\n" . $newNote : $newNote;
 
             $sql = "UPDATE building_consent_applications SET notes = ? WHERE application_id = ?";
-            return $this->db->query($sql, [$updatedNotes, $applicationId]);
+            return $this->db->run($sql, [$updatedNotes, $applicationId]);
         } catch (Exception $e) {
             error_log("Error adding application note: " . $e->getMessage());
             return false;

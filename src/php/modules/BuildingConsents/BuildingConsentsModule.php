@@ -45,6 +45,19 @@ use Modules\BuildingConsents\Validators\BuildingFeeValidator;
 class BuildingConsentsModule extends ServiceModule
 {
     /**
+     * Module metadata. getMetadata() returns this property; the base constructor
+     * calls getMetadata(), so it must be a literal default, not set in the constructor.
+     */
+    protected array $metadata = [
+        'name' => 'Building Consents',
+        'version' => '2.3.0',
+        'description' => 'Building consent and permitting: applications, plan review, inspections, certificates',
+        'author' => 'TPT Government Platform',
+        'category' => 'permitting_services',
+        'dependencies' => ['database', 'workflow', 'payment', 'notification']
+    ];
+
+    /**
      * Module permissions
      */
     protected array $permissions = [
@@ -1511,7 +1524,7 @@ class BuildingConsentsModule extends ServiceModule
                 $application['notes']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving building consent application: " . $e->getMessage());
             return false;
@@ -1551,7 +1564,7 @@ class BuildingConsentsModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "UPDATE building_consent_applications SET status = ? WHERE application_id = ?";
-            return $db->query($sql, [$status, $applicationId]);
+            return $db->run($sql, [$status, $applicationId]);
         } catch (\Exception $e) {
             error_log("Error updating application status: " . $e->getMessage());
             return false;
@@ -1567,7 +1580,7 @@ class BuildingConsentsModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "UPDATE building_consent_applications SET lodgement_date = ? WHERE application_id = ?";
-            return $db->query($sql, [$date, $applicationId]);
+            return $db->run($sql, [$date, $applicationId]);
         } catch (\Exception $e) {
             error_log("Error updating application lodgement date: " . $e->getMessage());
             return false;
@@ -1598,7 +1611,7 @@ class BuildingConsentsModule extends ServiceModule
             $params[] = $applicationId;
 
             $sql = "UPDATE building_consent_applications SET " . implode(', ', $setParts) . " WHERE application_id = ?";
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error updating application: " . $e->getMessage());
             return false;
@@ -1618,7 +1631,7 @@ class BuildingConsentsModule extends ServiceModule
             $updatedNotes = $currentNotes ? $currentNotes . "\n" . $newNote : $newNote;
 
             $sql = "UPDATE building_consent_applications SET notes = ? WHERE application_id = ?";
-            return $db->query($sql, [$updatedNotes, $applicationId]);
+            return $db->run($sql, [$updatedNotes, $applicationId]);
         } catch (\Exception $e) {
             error_log("Error adding application note: " . $e->getMessage());
             return false;
@@ -1881,7 +1894,7 @@ class BuildingConsentsModule extends ServiceModule
                 $inspection['status']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving building inspection: " . $e->getMessage());
             return false;
@@ -1935,7 +1948,7 @@ class BuildingConsentsModule extends ServiceModule
             $params[] = $inspectionId;
 
             $sql = "UPDATE building_inspections SET " . implode(', ', $setParts) . " WHERE id = ?";
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error updating inspection: " . $e->getMessage());
             return false;
@@ -1955,7 +1968,7 @@ class BuildingConsentsModule extends ServiceModule
             }
 
             $sql = "UPDATE building_inspections SET follow_up_required = TRUE, follow_up_date = ? WHERE id = ?";
-            return $db->query($sql, [$followUpDate, $inspectionId]);
+            return $db->run($sql, [$followUpDate, $inspectionId]);
         } catch (\Exception $e) {
             error_log("Error scheduling follow-up inspection: " . $e->getMessage());
             return false;
@@ -1986,7 +1999,7 @@ class BuildingConsentsModule extends ServiceModule
                 $certificate['status']
             ];
 
-            return $db->query($sql, $params);
+            return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving building certificate: " . $e->getMessage());
             return false;
@@ -2034,7 +2047,7 @@ class BuildingConsentsModule extends ServiceModule
             $db = Database::getInstance();
 
             $sql = "UPDATE building_fees SET status = ?, payment_date = ?, payment_method = ? WHERE invoice_number = ?";
-            return $db->query($sql, [$status, $paymentDate, $paymentMethod, $invoiceNumber]);
+            return $db->run($sql, [$status, $paymentDate, $paymentMethod, $invoiceNumber]);
         } catch (\Exception $e) {
             error_log("Error updating fee status: " . $e->getMessage());
             return false;

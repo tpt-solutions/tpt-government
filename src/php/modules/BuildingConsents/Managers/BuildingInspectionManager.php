@@ -219,7 +219,7 @@ class BuildingInspectionManager
             $params[] = $inspectionId;
 
             $sql = "UPDATE building_inspections SET " . implode(', ', $setParts) . " WHERE id = ?";
-            return $this->db->query($sql, $params);
+            return $this->db->run($sql, $params);
         } catch (Exception $e) {
             error_log("Error updating inspection: " . $e->getMessage());
             return false;
@@ -467,7 +467,7 @@ class BuildingInspectionManager
                 $inspection['status']
             ];
 
-            return $this->db->query($sql, $params);
+            return $this->db->run($sql, $params);
         } catch (Exception $e) {
             error_log("Error saving building inspection: " . $e->getMessage());
             return false;
@@ -487,7 +487,7 @@ class BuildingInspectionManager
             }
 
             $sql = "UPDATE building_inspections SET follow_up_required = TRUE, follow_up_date = ? WHERE id = ?";
-            return $db->query($sql, [$followUpDate, $inspectionId]);
+            return $db->run($sql, [$followUpDate, $inspectionId]);
         } catch (Exception $e) {
             error_log("Error scheduling follow-up inspection: " . $e->getMessage());
             return false;

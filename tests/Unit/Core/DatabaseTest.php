@@ -215,6 +215,18 @@ class DatabaseTest extends TestCase
         $this->assertSame(PDO::FETCH_ASSOC, $options[PDO::ATTR_DEFAULT_FETCH_MODE]);
     }
 
+    /**
+     * Regression: callers declared `: bool` and returned query()'s PDOStatement,
+     * which is a TypeError. run() returns true for a statement with no result rows.
+     */
+    public function testRunReturnsBoolAndExecutesStatement(): void
+    {
+        $result = $this->database->run('INSERT INTO test_users (name, email) VALUES (?, ?)', ['Jane', 'jane@example.com']);
+
+        $this->assertTrue($result);
+        $this->assertSame(1, $this->countUsers());
+    }
+
     public function testPdoOptionOverridesWinOverDefaults(): void
     {
         $options = Database::buildPdoOptions([PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT]);
