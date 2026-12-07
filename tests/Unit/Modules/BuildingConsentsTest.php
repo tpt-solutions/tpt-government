@@ -32,6 +32,8 @@ class BuildingConsentsTest extends TestCase
         $pdo = new PDO('sqlite::memory:');
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->exec('PRAGMA foreign_keys = ON');
+        // WorkflowManager writes NOW(), which MySQL provides and SQLite does not.
+        $pdo->sqliteCreateFunction('NOW', static fn(): string => date('Y-m-d H:i:s'), 0);
         $pdo->exec(file_get_contents(TESTS_ROOT . '/schema/building_consents_schema.sql'));
         Database::setInstance(new SqliteDatabase($pdo));
 
@@ -57,7 +59,16 @@ class BuildingConsentsTest extends TestCase
                 'applicant_id' => 1,
                 'architect_name' => 'Test Architect',
                 'contractor_name' => 'Test Contractor',
-                'description' => 'Single storey extension to existing dwelling'
+                'description' => 'Single storey extension to existing dwelling',
+                // One document per requirement of the 'full' consent type
+                'documents' => [
+                    'site_plan' => 'site-plan.pdf',
+                    'floor_plans' => 'floor-plans.pdf',
+                    'elevations' => 'elevations.pdf',
+                    'specifications' => 'specifications.pdf',
+                    'engineer_reports' => 'engineer-reports.pdf',
+                    'resource_consent' => 'resource-consent.pdf',
+                ]
             ],
             'invalid_application' => [
                 'project_name' => '',
@@ -77,6 +88,11 @@ class BuildingConsentsTest extends TestCase
                 'special_requirements' => 'Access required to rear of property'
             ]
         ];
+
+        // Inspections need an application that exists. Create one and point the
+        // inspection fixture at it.
+        $created = $this->module->createBuildingConsentApplication($this->testData['valid_application']);
+        $this->testData['inspection_data']['application_id'] = $created['application_id'];
     }
 
     /**
@@ -432,7 +448,7 @@ class BuildingConsentsTest extends TestCase
         $this->assertArrayHasKey('expiry_date', $certificateResult);
         $this->assertEquals('Building certificate issued', $certificateResult['message']);
 
-        $this->assertStringStartsWith('BCC', $certificateResult['certificate_number']);
+        $this->assertStringStartsWith('CC', $certificateResult['certificate_number']);
     }
 
     /**

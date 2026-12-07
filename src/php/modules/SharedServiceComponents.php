@@ -172,7 +172,7 @@ class SharedLoggerService
 
     public function __construct()
     {
-        $this->logFile = LOG_PATH . '/shared_services.log';
+        $this->logFile = LOGS_PATH . '/shared_services.log';
         $this->logLevel = getenv('LOG_LEVEL') ?: 'INFO';
         $this->ensureLogDirectory();
     }

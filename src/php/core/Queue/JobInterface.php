@@ -217,7 +217,7 @@ abstract class BaseJob implements JobInterface
             $exception->getTraceAsString()
         );
 
-        $logFile = LOG_PATH . '/job_failures.log';
+        $logFile = LOGS_PATH . '/job_failures.log';
         file_put_contents($logFile, '[' . date('Y-m-d H:i:s') . '] ' . $logMessage . "\n\n", FILE_APPEND | LOCK_EX);
     }
 

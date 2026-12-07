@@ -374,7 +374,7 @@ class QueueWorker
         }
 
         // Also log to worker-specific log file
-        $logFile = LOG_PATH . '/workers.log';
+        $logFile = LOGS_PATH . '/workers.log';
         $logEntry = sprintf(
             "[%s] [%s] [Worker:%s] %s\n",
             date('Y-m-d H:i:s'),

@@ -343,7 +343,7 @@ abstract class ServiceModule
         $directories = [
             UPLOAD_PATH . '/' . strtolower($this->getName()),
             CACHE_PATH . '/' . strtolower($this->getName()),
-            LOG_PATH . '/' . strtolower($this->getName())
+            LOGS_PATH . '/' . strtolower($this->getName())
         ];
 
         foreach ($directories as $directory) {
@@ -389,7 +389,7 @@ abstract class ServiceModule
         $directories = [
             UPLOAD_PATH . '/' . strtolower($this->getName()),
             CACHE_PATH . '/' . strtolower($this->getName()),
-            LOG_PATH . '/' . strtolower($this->getName())
+            LOGS_PATH . '/' . strtolower($this->getName())
         ];
 
         foreach ($directories as $directory) {
@@ -499,7 +499,17 @@ abstract class ServiceModule
      */
     public function getCache(string $key)
     {
-        return $this->cache[$key] ?? null;
+        $entry = $this->cache[$key] ?? null;
+        if ($entry === null) {
+            return null;
+        }
+
+        if ($entry['expires'] < time()) {
+            unset($this->cache[$key]);
+            return null;
+        }
+
+        return $entry['value'];
     }
 
     /**

@@ -1,4 +1,6 @@
 <?php
+
+namespace Core\Logging;
 /**
  * TPT Government Platform - Error Log Handler
  *

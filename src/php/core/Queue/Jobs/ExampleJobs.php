@@ -943,7 +943,7 @@ class FileCleanupJob extends BaseJob
     {
         $directories = $data['directories'] ?? [
             CACHE_PATH . '/temp',
-            LOG_PATH . '/old',
+            LOGS_PATH . '/old',
             UPLOAD_PATH . '/temp'
         ];
 

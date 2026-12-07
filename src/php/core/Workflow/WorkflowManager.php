@@ -160,25 +160,23 @@ class WorkflowManager
                     (workflow_type, instance_id, current_state, initial_data, created_at, updated_at)
                     VALUES (?, ?, ?, ?, NOW(), NOW())";
 
-            $result = $this->db->query($sql, [
+            $this->db->run($sql, [
                 $workflowType,
                 $instanceId,
                 $initialState,
                 json_encode($initialData)
             ]);
 
-            if ($result) {
-                $this->logger->info('Workflow instance initialized', [
-                    'workflow_type' => $workflowType,
-                    'instance_id' => $instanceId,
-                    'initial_state' => $initialState
-                ]);
+            $this->logger->info('Workflow instance initialized', [
+                'workflow_type' => $workflowType,
+                'instance_id' => $instanceId,
+                'initial_state' => $initialState
+            ]);
 
-                // Execute initial state actions
-                $this->executeStateActions($workflowType, $instanceId, $initialState, 'initialize');
-            }
+            // Execute initial state actions
+            $this->executeStateActions($workflowType, $instanceId, $initialState, 'initialize');
 
-            return $result;
+            return true;
         } catch (Exception $e) {
             $this->logger->error('Failed to initialize workflow', [
                 'workflow_type' => $workflowType,

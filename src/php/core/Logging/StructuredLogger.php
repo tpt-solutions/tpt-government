@@ -1,4 +1,6 @@
 <?php
+
+namespace Core\Logging;
 /**
  * TPT Government Platform - Structured Logger
  *
@@ -57,7 +59,7 @@ class StructuredLogger
         $this->addProcessor([$this, 'addSystemContext']);
 
         // Add default handlers
-        $this->addHandler(new FileLogHandler($config['file_path'] ?? LOG_PATH . '/app.log'));
+        $this->addHandler(new FileLogHandler($config['file_path'] ?? LOGS_PATH . '/app.log'));
         $this->addHandler(new ErrorLogHandler());
     }
 

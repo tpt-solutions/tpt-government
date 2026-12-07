@@ -24,6 +24,10 @@ CREATE TABLE IF NOT EXISTS building_consent_applications (
     requirements TEXT,
     notes TEXT,
     lodgement_date TEXT,
+    consent_number TEXT,
+    decision_date TEXT,
+    expiry_date TEXT,
+    conditions TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -76,4 +80,27 @@ CREATE TABLE IF NOT EXISTS building_certificates (
     limitations TEXT,
     status TEXT NOT NULL DEFAULT 'issued',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Workflow state for Core\Workflow\WorkflowManager. Same shape as
+-- src/php/migrations/workflow_schema.sql.
+CREATE TABLE IF NOT EXISTS workflow_instances (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workflow_type TEXT NOT NULL,
+    instance_id TEXT NOT NULL,
+    current_state TEXT NOT NULL,
+    initial_data TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT,
+    UNIQUE (workflow_type, instance_id)
+);
+
+CREATE TABLE IF NOT EXISTS workflow_transitions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workflow_type TEXT NOT NULL,
+    instance_id TEXT NOT NULL,
+    from_state TEXT NOT NULL,
+    to_state TEXT NOT NULL,
+    transition_data TEXT,
+    created_at TEXT NOT NULL
 );

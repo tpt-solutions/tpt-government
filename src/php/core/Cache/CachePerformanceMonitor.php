@@ -327,7 +327,7 @@ class CachePerformanceMonitor
             json_encode($alert['data'])
         );
 
-        $logFile = LOG_PATH . '/cache_performance_alerts.log';
+        $logFile = LOGS_PATH . '/cache_performance_alerts.log';
         file_put_contents($logFile, $logMessage, FILE_APPEND | LOCK_EX);
     }
 

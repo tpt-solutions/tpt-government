@@ -349,7 +349,7 @@ class AccessPatternWarmingStrategy extends CacheWarmingStrategy
     public function __construct($cache, $accessLogPath = null)
     {
         parent::__construct($cache);
-        $this->accessLogPath = $accessLogPath ?: LOG_PATH . '/access.log';
+        $this->accessLogPath = $accessLogPath ?: LOGS_PATH . '/access.log';
     }
 
     public function warm()

@@ -1,4 +1,7 @@
 <?php
+
+use Core\Logging\StructuredLogger;
+
 /**
  * TPT Government Platform - Health Check Controller
  *

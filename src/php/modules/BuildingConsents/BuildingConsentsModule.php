@@ -14,10 +14,11 @@
 
 namespace Modules\BuildingConsents;
 
+use Core\Logging\StructuredLogger;
+
 use Modules\ServiceModule;
 use Core\Database;
 use Core\Workflow\WorkflowManager;
-use Core\Logging\StructuredLogger;
 use Core\NotificationManager;
 use Core\PaymentGateway;
 
@@ -1280,7 +1281,7 @@ class BuildingConsentsModule extends ServiceModule
             foreach ($results as &$result) {
                 $result['documents'] = json_decode($result['documents'], true);
                 $result['requirements'] = json_decode($result['requirements'], true);
-                $result['conditions'] = json_decode($result['conditions'], true);
+                $result['conditions'] = json_decode($result['conditions'] ?? 'null', true);
             }
 
             return [
@@ -1556,7 +1557,7 @@ class BuildingConsentsModule extends ServiceModule
             if ($result) {
                 $result['documents'] = json_decode($result['documents'], true);
                 $result['requirements'] = json_decode($result['requirements'], true);
-                $result['conditions'] = json_decode($result['conditions'], true);
+                $result['conditions'] = json_decode($result['conditions'] ?? 'null', true);
             }
 
             return $result;
@@ -1694,8 +1695,9 @@ class BuildingConsentsModule extends ServiceModule
     private function startConsentWorkflow(string $applicationId): bool
     {
         try {
-            $workflowEngine = new WorkflowEngine();
-            return $workflowEngine->startWorkflow('building_consent_process', $applicationId);
+            $workflow = $this->workflowManager();
+            return $workflow->initializeWorkflow('building_consent', $applicationId)
+                && $workflow->transition('building_consent', $applicationId, 'submitted');
         } catch (\Exception $e) {
             error_log("Error starting consent workflow: " . $e->getMessage());
             return false;
@@ -1708,8 +1710,7 @@ class BuildingConsentsModule extends ServiceModule
     private function advanceWorkflow(string $applicationId, string $step): bool
     {
         try {
-            $workflowEngine = new WorkflowEngine();
-            return $workflowEngine->advanceWorkflow($applicationId, $step);
+            return $this->workflowManager()->transition('building_consent', $applicationId, $step);
         } catch (\Exception $e) {
             error_log("Error advancing workflow: " . $e->getMessage());
             return false;
@@ -1717,17 +1718,57 @@ class BuildingConsentsModule extends ServiceModule
     }
 
     /**
-     * Send notification
+     * Workflow state for consent applications (Core\Workflow\WorkflowManager,
+     * which defines the 'building_consent' workflow).
+     */
+    private function workflowManager(): WorkflowManager
+    {
+        return new WorkflowManager(Database::getInstance(), new StructuredLogger());
+    }
+
+    /**
+     * Send notification.
+     *
+     * Notifications are a side effect: a failure must not undo the consent action
+     * that triggered it. Core\NotificationManager is not wired in yet (it needs an
+     * HTTP client and uses PostgreSQL-only SQL), so this logs and returns false
+     * rather than sending. See todo.md, Building Consents.
      */
     private function sendNotification(string $type, int $userId, array $data = []): bool
     {
-        try {
-            $notificationManager = new NotificationManager();
-            return $notificationManager->sendNotification($type, $userId, $data);
-        } catch (\Exception $e) {
-            error_log("Error sending notification: " . $e->getMessage());
-            return false;
-        }
+        error_log("Building consents notification '{$type}' for user {$userId} not sent: notification service not wired");
+        return false;
+    }
+
+    /**
+     * Module statistics for the dashboard.
+     */
+    public function getModuleStatistics(): array
+    {
+        $db = Database::getInstance();
+
+        $count = function (string $sql, array $params = []) use ($db): int {
+            return (int) ($db->selectOne($sql, $params)['c'] ?? 0);
+        };
+
+        $totalApplications = $count('SELECT COUNT(*) AS c FROM building_consent_applications');
+        $approved = $count("SELECT COUNT(*) AS c FROM building_consent_applications WHERE status = ?", ['approved']);
+        $pending = $count(
+            'SELECT COUNT(*) AS c FROM building_consent_applications WHERE status IN (?, ?, ?)',
+            ['draft', 'submitted', 'under_review']
+        );
+        $revenue = (float) ($db->selectOne("SELECT COALESCE(SUM(amount), 0) AS t FROM building_fees WHERE status = ?", ['paid'])['t'] ?? 0);
+
+        $complianceTotal = $count('SELECT COUNT(*) AS c FROM building_compliance');
+        $complianceDone = $count('SELECT COUNT(*) AS c FROM building_compliance WHERE status = ?', ['completed']);
+
+        return [
+            'total_applications' => $totalApplications,
+            'approved_consents' => $approved,
+            'pending_applications' => $pending,
+            'total_revenue' => $revenue,
+            'compliance_rate' => $complianceTotal > 0 ? round($complianceDone / $complianceTotal * 100, 2) : 0.0,
+        ];
     }
 
     /**
