@@ -311,23 +311,25 @@ class TrafficParkingTest extends TestCase
     }
 
     /**
-     * Test ticket payment processing
+     * No payment provider is configured, so a payment must be refused and the ticket must stay
+     * unpaid. Before this, the mock gateway reported success and marked the ticket paid.
      */
-    public function testProcessTicketPayment(): void
+    public function testPaymentFailsClosedWithoutProvider(): void
     {
-        // Create ticket first
         $createResult = $this->module->createTrafficTicket($this->testData['valid_ticket']);
         $this->assertTrue($createResult['success']);
-
         $ticketNumber = $createResult['ticket_number'];
 
-        // Process payment
         $paymentResult = $this->module->processTicketPayment($ticketNumber, 'traffic', $this->testData['payment_data']);
 
-        $this->assertIsArray($paymentResult);
-        $this->assertArrayHasKey('success', $paymentResult);
-        $this->assertArrayHasKey('transaction_id', $paymentResult);
-        $this->assertArrayHasKey('message', $paymentResult);
+        $this->assertFalse($paymentResult['success']);
+        $this->assertArrayNotHasKey('transaction_id', $paymentResult);
+
+        $status = Database::getInstance()->selectOne(
+            'SELECT status FROM traffic_tickets WHERE ticket_number = ?',
+            [$ticketNumber]
+        );
+        $this->assertSame('issued', $status['status']);
     }
 
     /**

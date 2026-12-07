@@ -1,7 +1,7 @@
 -- Workflow state for Core\Workflow\WorkflowManager (used by the Building Consents module).
--- Keyed by (workflow_type, instance_id). Core\WorkflowEngine also names a table
--- workflow_instances but uses a different layout; see todo.md before changing either.
-CREATE TABLE IF NOT EXISTS workflow_instances (
+-- Keyed by (workflow_type, instance_id). Named workflow_states and workflow_state_transitions so
+-- they do not clash with Core\WorkflowEngine, which uses workflow_instances and workflow_transitions.
+CREATE TABLE IF NOT EXISTS workflow_states (
     id INT AUTO_INCREMENT PRIMARY KEY,
     workflow_type VARCHAR(100) NOT NULL,
     instance_id VARCHAR(100) NOT NULL,
@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS workflow_instances (
     INDEX idx_workflow_state (workflow_type, current_state)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS workflow_transitions (
+CREATE TABLE IF NOT EXISTS workflow_state_transitions (
     id INT AUTO_INCREMENT PRIMARY KEY,
     workflow_type VARCHAR(100) NOT NULL,
     instance_id VARCHAR(100) NOT NULL,
@@ -21,5 +21,5 @@ CREATE TABLE IF NOT EXISTS workflow_transitions (
     to_state VARCHAR(100) NOT NULL,
     transition_data TEXT NULL,
     created_at DATETIME NOT NULL,
-    INDEX idx_workflow_transitions_instance (workflow_type, instance_id, created_at)
+    INDEX idx_workflow_state_transitions_instance (workflow_type, instance_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

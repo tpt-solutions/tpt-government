@@ -143,6 +143,11 @@ class Session
      */
     public static function regenerate(bool $deleteOldSession = true): bool
     {
+        // With no active session there is no ID to rotate. Web requests always start one first
+        // (public/index.php), so this only matters to CLI callers such as tests.
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            return false;
+        }
         return session_regenerate_id($deleteOldSession);
     }
 

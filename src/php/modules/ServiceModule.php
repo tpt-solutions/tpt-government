@@ -974,4 +974,26 @@ abstract class ServiceModule
                $this->reportsInitialized &&
                $this->notificationsInitialized;
     }
+
+    /**
+     * Run $work as one database transaction. Nested calls join the outer transaction. Any exception
+     * rolls everything back and is rethrown, so a half-done operation is never left behind.
+     */
+    protected function runAtomically(callable $work): void
+    {
+        $db = \Core\Database::getInstance();
+        if ($db->inTransaction()) {
+            $work();
+            return;
+        }
+
+        $db->beginTransaction();
+        try {
+            $work();
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollback();
+            throw $e;
+        }
+    }
 }

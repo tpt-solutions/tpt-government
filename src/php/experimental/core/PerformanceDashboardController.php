@@ -1,5 +1,6 @@
 <?php
 
+use Core\Controller;
 use Core\Logging\StructuredLogger;
 
 /**

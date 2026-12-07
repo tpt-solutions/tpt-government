@@ -35,6 +35,8 @@ class BuildingConsentsTest extends TestCase
         // WorkflowManager writes NOW(), which MySQL provides and SQLite does not.
         $pdo->sqliteCreateFunction('NOW', static fn(): string => date('Y-m-d H:i:s'), 0);
         $pdo->exec(file_get_contents(TESTS_ROOT . '/schema/building_consents_schema.sql'));
+        // Starting a consent workflow writes workflow_states; without this table the start fails.
+        $pdo->exec(file_get_contents(TESTS_ROOT . '/schema/workflow_schema.sql'));
         Database::setInstance(new SqliteDatabase($pdo));
 
         $this->module = new BuildingConsentsModule([
@@ -463,7 +465,8 @@ class BuildingConsentsTest extends TestCase
         $fees = $method->invokeArgs($this->module, [$this->testData['valid_application'], [
             'code' => 'full',
             'name' => 'Full Building Consent',
-            'requirements' => ['site_plan', 'floor_plans', 'elevations']
+            'requirements' => ['site_plan', 'floor_plans', 'elevations'],
+            'inspections_required' => ['foundation', 'frame', 'insulation', 'plumbing', 'electrical', 'final']
         ]]);
 
         $this->assertIsArray($fees);
@@ -691,10 +694,14 @@ class BuildingConsentsTest extends TestCase
         $createResult = $this->module->createBuildingConsentApplication($this->testData['valid_application']);
         $this->assertTrue($createResult['success']);
 
-        // Mock invoice number (would be generated during fee creation)
+        // Insert an unpaid fee directly so the payment path is actually reached.
         $invoiceNumber = 'WINV2024001';
+        Database::getInstance()->run(
+            'INSERT INTO building_fees (application_id, fee_type, amount, description, due_date, invoice_number)
+             VALUES (?, ?, ?, ?, ?, ?)',
+            [$createResult['application_id'], 'lodgement', 500.00, 'Lodgement fee', '2026-12-31', $invoiceNumber]
+        );
 
-        // Test payment processing
         $paymentResult = $this->module->processFeePayment($invoiceNumber, [
             'method' => 'credit_card',
             'card_number' => '4111111111111111',
@@ -703,9 +710,38 @@ class BuildingConsentsTest extends TestCase
             'cvv' => '123'
         ]);
 
-        // Payment processing would normally succeed or fail based on gateway
-        $this->assertIsArray($paymentResult);
-        $this->assertArrayHasKey('success', $paymentResult);
+        // No payment provider is configured, so the gateway must refuse and the fee must stay unpaid.
+        $this->assertFalse($paymentResult['success']);
+        $this->assertSame('Payment processing failed', $paymentResult['error']);
+
+        $fee = Database::getInstance()->selectOne(
+            'SELECT status, payment_date FROM building_fees WHERE invoice_number = ?',
+            [$invoiceNumber]
+        );
+        $this->assertSame('unpaid', $fee['status']);
+        $this->assertNull($fee['payment_date']);
+    }
+
+    /**
+     * If the fee rows cannot be written, the application row must be rolled back with them.
+     */
+    public function testCreateRollsBackApplicationWhenFeesFail(): void
+    {
+        $db = Database::getInstance();
+        $before = (int) $db->selectOne('SELECT COUNT(*) AS n FROM building_consent_applications')['n'];
+
+        $db->run('DROP TABLE building_fees');
+
+        $threw = false;
+        try {
+            $this->module->createBuildingConsentApplication($this->testData['valid_application']);
+        } catch (\Exception $e) {
+            $threw = true;
+        }
+        $this->assertTrue($threw, 'Creating an application without a fee table must fail visibly');
+
+        $after = (int) $db->selectOne('SELECT COUNT(*) AS n FROM building_consent_applications')['n'];
+        $this->assertSame($before, $after, 'The application row must not survive a failed fee insert');
     }
 
     /**

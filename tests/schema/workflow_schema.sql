@@ -1,6 +1,6 @@
 -- Workflow state for Core\Workflow\WorkflowManager (SQLite syntax). Same shape as
 -- src/php/migrations/workflow_schema.sql. Loaded by the module tests that use WorkflowManager.
-CREATE TABLE IF NOT EXISTS workflow_instances (
+CREATE TABLE IF NOT EXISTS workflow_states (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     workflow_type TEXT NOT NULL,
     instance_id TEXT NOT NULL,
@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS workflow_instances (
     UNIQUE (workflow_type, instance_id)
 );
 
-CREATE TABLE IF NOT EXISTS workflow_transitions (
+CREATE TABLE IF NOT EXISTS workflow_state_transitions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     workflow_type TEXT NOT NULL,
     instance_id TEXT NOT NULL,

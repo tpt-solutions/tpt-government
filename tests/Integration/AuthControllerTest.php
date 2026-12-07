@@ -1,6 +1,10 @@
 <?php
 /**
- * Integration tests for Authentication Controller
+ * Integration tests for the authentication controller.
+ *
+ * Uses the real Request, Response, Session and Core\Database (on in-memory SQLite). Only the
+ * database engine differs from production. Each test builds a controller from a fresh container,
+ * so no state is shared between tests.
  *
  * @package TPT
  * @subpackage Tests
@@ -11,515 +15,220 @@ namespace TPT\Tests\Integration;
 use PHPUnit\Framework\TestCase;
 use Core\AuthController;
 use Core\Database;
+use Core\DependencyInjection\Container;
 use Core\Request;
 use Core\Response;
 use Core\Session;
 use PDO;
+use TPT\Tests\Support\CapturingResponse;
+use TPT\Tests\Support\SqliteDatabase;
 
-/**
- * AuthControllerTest class
- *
- * Tests authentication controller endpoints integration
- */
 class AuthControllerTest extends TestCase
 {
-    /**
-     * @var AuthController
-     */
-    private ?AuthController $authController = null;
+    private PDO $pdo;
 
-    /**
-     * @var Database
-     */
-    private ?Database $database = null;
-
-    /**
-     * @var PDO
-     */
-    private ?PDO $pdo = null;
-
-    /**
-     * @var Request
-     */
-    private ?Request $request = null;
-
-    /**
-     * @var Response
-     */
-    private ?Response $response = null;
-
-    /**
-     * Set up test environment
-     */
     protected function setUp(): void
     {
-        // Create in-memory SQLite database for testing
+        // Session functions need an active session in CLI. Keep session files out of the project.
+        $_SESSION = [];
+        $_POST = [];
+
         $this->pdo = new PDO('sqlite::memory:');
         $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-
-        // Create users table for testing
-        $this->pdo->exec("
+        $this->pdo->exec(<<<SQL
             CREATE TABLE users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                email VARCHAR(255) NOT NULL UNIQUE,
-                password_hash VARCHAR(255) NOT NULL,
-                name VARCHAR(100),
-                roles TEXT,
-                department VARCHAR(100),
-                active BOOLEAN DEFAULT 1,
-                created_at DATETIME NOT NULL,
-                updated_at DATETIME NOT NULL
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                name TEXT NOT NULL,
+                roles TEXT NULL,
+                department TEXT NULL,
+                active INTEGER NOT NULL DEFAULT 1
             )
-        ");
-
-        // Create sessions table
-        $this->pdo->exec("
-            CREATE TABLE sessions (
+        SQL);
+        $this->pdo->exec(<<<SQL
+            CREATE TABLE audit_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                session_id VARCHAR(255) NOT NULL UNIQUE,
-                user_id INTEGER,
-                ip_address VARCHAR(45),
-                user_agent TEXT,
-                expires_at DATETIME,
-                created_at DATETIME NOT NULL,
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                user_id INTEGER NULL,
+                action TEXT NOT NULL,
+                ip_address TEXT NULL,
+                user_agent TEXT NULL,
+                timestamp TEXT NOT NULL,
+                data TEXT NULL
             )
-        ");
+        SQL);
+        Database::setInstance(new SqliteDatabase($this->pdo));
 
-        // Insert test user
-        $passwordHash = password_hash('password123', PASSWORD_DEFAULT);
-        $this->pdo->prepare("
-            INSERT INTO users (email, password_hash, name, roles, department, active, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        ")->execute([
-            'test@example.com',
-            $passwordHash,
-            'Test User',
-            '["user"]',
-            'Test Department',
-            1,
-            date('Y-m-d H:i:s'),
-            date('Y-m-d H:i:s')
-        ]);
-
-        // Mock Database class
-        $this->database = $this->getMockBuilder(Database::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['selectOne'])
-            ->getMock();
-
-        // Mock Request class
-        $this->request = $this->getMockBuilder(Request::class)
-            ->disableOriginalConstructor()
-            ->getMock();
-
-        // Mock Response class
-        $this->response = $this->getMockBuilder(Response::class)
-            ->disableOriginalConstructor()
-            ->getMock();
-
-        // Create Auth controller instance
-        // Controllers take a container; resolve the mocks through it
-        $container = new \Core\DependencyInjection\Container();
-        $container->singleton(Request::class, fn () => $this->request);
-        $container->singleton(Response::class, fn () => $this->response);
-        $container->singleton('database', fn () => $this->database);
-        $this->authController = new AuthController($container);
+        $this->addUser('admin@example.com', 'correct-horse', ['admin', 'user'], 1);
     }
 
-    /**
-     * Tear down test environment
-     */
-    /**
-     * Controllers take a DI container; resolve the mocks through it.
-     */
-    private function container(): \Core\DependencyInjection\Container
-    {
-        $container = new \Core\DependencyInjection\Container();
-        $container->singleton(Request::class, fn () => $this->request);
-        $container->singleton(Response::class, fn () => $this->response);
-        $container->singleton('database', fn () => $this->database);
-        return $container;
-    }
     protected function tearDown(): void
     {
-        $this->pdo = null;
-        $this->database = null;
-        $this->request = null;
-        $this->response = null;
-        $this->authController = null;
+        Database::setInstance(null);
+        $_POST = [];
+        $_SESSION = [];
     }
 
     /**
-     * Test successful login
+     * Build a controller whose request carries $post, and return it with the response it writes to.
+     *
+     * @return array{0: AuthController, 1: Response}
      */
-    public function testSuccessfulLogin(): void
+    private function controllerFor(array $post): array
     {
-        // Mock request post data
-        $this->request->method('post')
-            ->willReturnMap([
-                ['email', 'test@example.com'],
-                ['password', 'password123']
-            ]);
+        $_POST = $post;
+        $request = new Request();
+        $response = new CapturingResponse();
 
-        // Mock validation to return valid
-        $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->container()])
-            ->onlyMethods(['validate', 'success', 'error', 'logAction'])
-            ->getMock();
+        $container = new Container();
+        $container->singleton(Request::class, fn () => $request);
+        $container->singleton(Response::class, fn () => $response);
+        $container->singleton('database', fn () => Database::getInstance());
 
-        $authController->method('validate')
-            ->willReturn(['valid' => true]);
-
-        $authController->expects($this->once())
-            ->method('success')
-            ->with(
-                $this->callback(function($data) {
-                    return isset($data['user']) && isset($data['redirect']);
-                }),
-                'Login successful'
-            );
-
-        $authController->expects($this->once())
-            ->method('logAction')
-            ->with('login', ['email' => 'test@example.com']);
-
-        $authController->login();
+        return [new AuthController($container), $response];
     }
 
-    /**
-     * Test login with invalid credentials
-     */
-    public function testLoginWithInvalidCredentials(): void
+    private function addUser(string $email, string $password, array $roles, int $active): void
     {
-        // Mock request post data with wrong password
-        $this->request->method('post')
-            ->willReturnMap([
-                ['email', 'test@example.com'],
-                ['password', 'wrongpassword']
-            ]);
-
-        // Mock validation to return valid
-        $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->container()])
-            ->onlyMethods(['validate', 'success', 'error', 'logAction'])
-            ->getMock();
-
-        $authController->method('validate')
-            ->willReturn(['valid' => true]);
-
-        $authController->expects($this->once())
-            ->method('error')
-            ->with('Invalid email or password', 401);
-
-        $authController->expects($this->once())
-            ->method('logAction')
-            ->with('login_failed', ['email' => 'test@example.com']);
-
-        $authController->login();
+        $this->pdo->prepare(
+            'INSERT INTO users (email, password_hash, name, roles, department, active) VALUES (?, ?, ?, ?, ?, ?)'
+        )->execute([
+            $email,
+            password_hash($password, PASSWORD_DEFAULT),
+            'Test User',
+            json_encode($roles),
+            'Test Department',
+            $active,
+        ]);
     }
 
-    /**
-     * Test login with validation failure
-     */
-    public function testLoginWithValidationFailure(): void
+    public function testValidLoginSucceedsAndStartsSession(): void
     {
-        // Mock validation to return invalid
-        $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->container()])
-            ->onlyMethods(['validate', 'error'])
-            ->getMock();
+        [$controller, $response] = $this->controllerFor([
+            'email' => 'admin@example.com',
+            'password' => 'correct-horse',
+        ]);
 
-        $authController->method('validate')
-            ->willReturn(['valid' => false]);
+        $controller->login();
 
-        $authController->expects($this->once())
-            ->method('error')
-            ->with('Validation failed', 422);
+        $this->assertSame(200, $response->getStatusCode());
+        $body = json_decode($response->getContent(), true);
+        $this->assertTrue($body['success']);
+        $this->assertSame('admin@example.com', $body['data']['user']['email']);
+        $this->assertSame(['admin', 'user'], $body['data']['user']['roles']);
 
-        $authController->login();
+        $this->assertTrue(Session::isAuthenticated());
+        $this->assertSame(1, $_SESSION['user_id']);
     }
 
-    /**
-     * Test logout functionality
-     */
-    public function testLogout(): void
+    public function testLoginNeverReturnsThePasswordHash(): void
     {
-        $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->container()])
-            ->onlyMethods(['getCurrentUserId', 'success', 'logAction'])
-            ->getMock();
+        [$controller, $response] = $this->controllerFor([
+            'email' => 'admin@example.com',
+            'password' => 'correct-horse',
+        ]);
 
-        $authController->method('getCurrentUserId')
-            ->willReturn(1);
+        $controller->login();
 
-        $authController->expects($this->once())
-            ->method('logAction')
-            ->with('logout');
-
-        $authController->expects($this->once())
-            ->method('success')
-            ->with(['redirect' => '/'], 'Logout successful');
-
-        $authController->logout();
+        $this->assertStringNotContainsString('password_hash', $response->getContent());
+        $this->assertStringNotContainsString('$2y$', $response->getContent());
     }
 
-    /**
-     * Test session endpoint when authenticated
-     */
-    public function testSessionEndpointWhenAuthenticated(): void
+    public function testWrongPasswordIsRefusedWithoutStartingASession(): void
     {
-        $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->container()])
-            ->onlyMethods(['isAuthenticated', 'getCurrentUser', 'json'])
-            ->getMock();
+        [$controller, $response] = $this->controllerFor([
+            'email' => 'admin@example.com',
+            'password' => 'wrong-password',
+        ]);
 
-        $authController->method('isAuthenticated')
-            ->willReturn(true);
+        $controller->login();
 
-        $userData = [
-            'id' => 1,
-            'email' => 'test@example.com',
-            'name' => 'Test User'
-        ];
-
-        $authController->method('getCurrentUser')
-            ->willReturn($userData);
-
-        $authController->expects($this->once())
-            ->method('json')
-            ->with($this->callback(function($data) {
-                return isset($data['authenticated']) &&
-                       isset($data['user']) &&
-                       isset($data['session_id']) &&
-                       $data['authenticated'] === true;
-            }));
-
-        $authController->session();
+        $this->assertSame(401, $response->getStatusCode());
+        $this->assertStringContainsString('Invalid email or password', $response->getContent());
+        $this->assertFalse(Session::isAuthenticated());
     }
 
-    /**
-     * Test session endpoint when not authenticated
-     */
-    public function testSessionEndpointWhenNotAuthenticated(): void
+    public function testUnknownEmailIsRefusedWithTheSameMessageAsWrongPassword(): void
     {
-        $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->container()])
-            ->onlyMethods(['isAuthenticated', 'error'])
-            ->getMock();
+        [$controller, $response] = $this->controllerFor([
+            'email' => 'nobody@example.com',
+            'password' => 'correct-horse',
+        ]);
 
-        $authController->method('isAuthenticated')
-            ->willReturn(false);
+        $controller->login();
 
-        $authController->expects($this->once())
-            ->method('error')
-            ->with('Not authenticated', 401);
-
-        $authController->session();
+        $this->assertSame(401, $response->getStatusCode());
+        $this->assertStringContainsString('Invalid email or password', $response->getContent());
+        $this->assertFalse(Session::isAuthenticated());
     }
 
-    /**
-     * Test authentication with demo credentials
-     */
-    public function testAuthenticationWithDemoCredentials(): void
+    public function testDeactivatedAccountCannotLogIn(): void
     {
-        // Mock request post data with demo credentials
-        $this->request->method('post')
-            ->willReturnMap([
-                ['email', 'admin@gov.local'],
-                ['password', 'password']
-            ]);
+        $this->addUser('former@example.com', 'correct-horse', ['user'], 0);
+        [$controller, $response] = $this->controllerFor([
+            'email' => 'former@example.com',
+            'password' => 'correct-horse',
+        ]);
 
-        // Mock validation to return valid
-        $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->container()])
-            ->onlyMethods(['validate', 'success', 'error', 'logAction'])
-            ->getMock();
+        $controller->login();
 
-        $authController->method('validate')
-            ->willReturn(['valid' => true]);
-
-        $authController->expects($this->once())
-            ->method('success')
-            ->with(
-                $this->callback(function($data) {
-                    return isset($data['user']) &&
-                           $data['user']['email'] === 'admin@gov.local' &&
-                           isset($data['redirect']);
-                }),
-                'Login successful'
-            );
-
-        $authController->login();
+        $this->assertSame(401, $response->getStatusCode());
+        $this->assertFalse(Session::isAuthenticated());
     }
 
-    /**
-     * Test authentication with database user
-     */
-    public function testAuthenticationWithDatabaseUser(): void
+    public function testMissingPasswordFailsValidationBeforeAnyLookup(): void
     {
-        // Mock request post data
-        $this->request->method('post')
-            ->willReturnMap([
-                ['email', 'test@example.com'],
-                ['password', 'password123']
-            ]);
+        [$controller, $response] = $this->controllerFor(['email' => 'admin@example.com']);
 
-        // Mock validation to return valid
-        $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->container()])
-            ->onlyMethods(['validate', 'success', 'error', 'logAction'])
-            ->getMock();
+        $controller->login();
 
-        $authController->method('validate')
-            ->willReturn(['valid' => true]);
-
-        // Mock database selectOne method
-        $this->database->method('selectOne')
-            ->willReturn([
-                'id' => 1,
-                'email' => 'test@example.com',
-                'password_hash' => password_hash('password123', PASSWORD_DEFAULT),
-                'name' => 'Test User',
-                'roles' => '["user"]',
-                'department' => 'Test Department',
-                'active' => 1
-            ]);
-
-        $authController->expects($this->once())
-            ->method('success')
-            ->with(
-                $this->callback(function($data) {
-                    return isset($data['user']) &&
-                           !isset($data['user']['password_hash']) && // Password should be removed
-                           isset($data['redirect']);
-                }),
-                'Login successful'
-            );
-
-        $authController->login();
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertFalse(Session::isAuthenticated());
     }
 
-    /**
-     * Test login with inactive user
-     */
-    public function testLoginWithInactiveUser(): void
+    public function testMalformedEmailFailsValidation(): void
     {
-        // Mock request post data
-        $this->request->method('post')
-            ->willReturnMap([
-                ['email', 'inactive@example.com'],
-                ['password', 'password123']
-            ]);
+        [$controller, $response] = $this->controllerFor([
+            'email' => 'not-an-email',
+            'password' => 'correct-horse',
+        ]);
 
-        // Mock validation to return valid
-        $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->container()])
-            ->onlyMethods(['validate', 'success', 'error', 'logAction'])
-            ->getMock();
+        $controller->login();
 
-        $authController->method('validate')
-            ->willReturn(['valid' => true]);
-
-        // Mock database to return inactive user
-        $this->database->method('selectOne')
-            ->willReturn([
-                'id' => 2,
-                'email' => 'inactive@example.com',
-                'password_hash' => password_hash('password123', PASSWORD_DEFAULT),
-                'name' => 'Inactive User',
-                'roles' => '["user"]',
-                'department' => 'Test Department',
-                'active' => 0 // Inactive user
-            ]);
-
-        $authController->expects($this->once())
-            ->method('error')
-            ->with('Invalid email or password', 401);
-
-        $authController->login();
+        $this->assertSame(422, $response->getStatusCode());
     }
 
-    /**
-     * Test login with non-existent user
-     */
-    public function testLoginWithNonExistentUser(): void
+    public function testSessionEndpointReportsUnauthenticatedVisitors(): void
     {
-        // Mock request post data
-        $this->request->method('post')
-            ->willReturnMap([
-                ['email', 'nonexistent@example.com'],
-                ['password', 'password123']
-            ]);
+        [$controller, $response] = $this->controllerFor([]);
 
-        // Mock validation to return valid
-        $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->container()])
-            ->onlyMethods(['validate', 'success', 'error', 'logAction'])
-            ->getMock();
+        $controller->session();
 
-        $authController->method('validate')
-            ->willReturn(['valid' => true]);
-
-        // Mock database to return null (user not found)
-        $this->database->method('selectOne')
-            ->willReturn(null);
-
-        $authController->expects($this->once())
-            ->method('error')
-            ->with('Invalid email or password', 401);
-
-        $authController->login();
+        $this->assertSame(401, $response->getStatusCode());
     }
 
-    /**
-     * Test password verification
-     */
-    public function testPasswordVerification(): void
+    public function testSessionEndpointReturnsTheLoggedInUser(): void
     {
-        $password = 'testpassword123';
-        $hash = password_hash($password, PASSWORD_DEFAULT);
+        [$login] = $this->controllerFor(['email' => 'admin@example.com', 'password' => 'correct-horse']);
+        $login->login();
 
-        $this->assertTrue(password_verify($password, $hash));
-        $this->assertFalse(password_verify('wrongpassword', $hash));
+        [$controller, $response] = $this->controllerFor([]);
+        $controller->session();
+
+        $body = json_decode($response->getContent(), true);
+        $this->assertTrue($body['authenticated']);
+        $this->assertSame('admin@example.com', $body['user']['email']);
     }
 
-    /**
-     * Test session data structure
-     */
-    public function testSessionDataStructure(): void
+    public function testLogoutClearsTheSession(): void
     {
-        $authController = $this->getMockBuilder(AuthController::class)
-            ->setConstructorArgs([$this->container()])
-            ->onlyMethods(['isAuthenticated', 'getCurrentUser', 'json'])
-            ->getMock();
+        [$login] = $this->controllerFor(['email' => 'admin@example.com', 'password' => 'correct-horse']);
+        $login->login();
+        $this->assertTrue(Session::isAuthenticated());
 
-        $authController->method('isAuthenticated')
-            ->willReturn(true);
+        [$controller] = $this->controllerFor([]);
+        $controller->logout();
 
-        $userData = [
-            'id' => 1,
-            'email' => 'test@example.com',
-            'name' => 'Test User',
-            'roles' => ['user'],
-            'department' => 'Test Department'
-        ];
-
-        $authController->method('getCurrentUser')
-            ->willReturn($userData);
-
-        $authController->expects($this->once())
-            ->method('json')
-            ->with($this->callback(function($data) {
-                return is_array($data) &&
-                       isset($data['authenticated']) &&
-                       isset($data['user']) &&
-                       isset($data['session_id']) &&
-                       isset($data['login_time']) &&
-                       $data['authenticated'] === true &&
-                       is_array($data['user']);
-            }));
-
-        $authController->session();
+        $this->assertFalse(Session::isAuthenticated());
     }
 }

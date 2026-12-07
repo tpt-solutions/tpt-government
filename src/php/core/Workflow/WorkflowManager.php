@@ -136,7 +136,7 @@ class WorkflowManager
     public function getCurrentState(string $workflowType, string $instanceId): ?string
     {
         try {
-            $sql = "SELECT current_state FROM workflow_instances
+            $sql = "SELECT current_state FROM workflow_states
                     WHERE workflow_type = ? AND instance_id = ?";
             $result = $this->db->selectOne($sql, [$workflowType, $instanceId]);
 
@@ -176,7 +176,7 @@ class WorkflowManager
             }
 
             // Create workflow instance
-            $sql = "INSERT INTO workflow_instances
+            $sql = "INSERT INTO workflow_states
                     (workflow_type, instance_id, current_state, initial_data, created_at, updated_at)
                     VALUES (?, ?, ?, ?, NOW(), NOW())";
 
@@ -246,11 +246,15 @@ class WorkflowManager
             }
 
             // Execute transition
-            $this->db->beginTransaction();
+            // Join a transaction the caller already opened; otherwise own one. PDO cannot nest.
+            $ownsTransaction = !$this->db->inTransaction();
+            if ($ownsTransaction) {
+                $this->db->beginTransaction();
+            }
 
             try {
                 // Update workflow state
-                $sql = "UPDATE workflow_instances
+                $sql = "UPDATE workflow_states
                         SET current_state = ?, updated_at = NOW()
                         WHERE workflow_type = ? AND instance_id = ?";
 
@@ -262,7 +266,9 @@ class WorkflowManager
                 // Execute state actions
                 $this->executeStateActions($workflowType, $instanceId, $newState, 'transition', $transitionData);
 
-                $this->db->commit();
+                if ($ownsTransaction) {
+                    $this->db->commit();
+                }
 
                 $this->logger->info('Workflow transition completed', [
                     'workflow_type' => $workflowType,
@@ -273,7 +279,9 @@ class WorkflowManager
 
                 return true;
             } catch (Exception $e) {
-                $this->db->rollback();
+                if ($ownsTransaction) {
+                    $this->db->rollback();
+                }
                 throw $e;
             }
 
@@ -427,7 +435,7 @@ class WorkflowManager
      */
     private function logTransition(string $workflowType, string $instanceId, string $fromState, string $toState, array $data): void
     {
-        $sql = "INSERT INTO workflow_transitions
+        $sql = "INSERT INTO workflow_state_transitions
                 (workflow_type, instance_id, from_state, to_state, transition_data, created_at)
                 VALUES (?, ?, ?, ?, ?, NOW())";
 
@@ -447,7 +455,7 @@ class WorkflowManager
     {
         try {
             $sql = "SELECT from_state, to_state, transition_data, created_at
-                    FROM workflow_transitions
+                    FROM workflow_state_transitions
                     WHERE workflow_type = ? AND instance_id = ?
                     ORDER BY created_at DESC";
 
@@ -497,7 +505,7 @@ class WorkflowManager
                         workflow_type,
                         current_state,
                         COUNT(*) as count
-                    FROM workflow_instances";
+                    FROM workflow_states";
 
             $params = [];
             if ($workflowType) {

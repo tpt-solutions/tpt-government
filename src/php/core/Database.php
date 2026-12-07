@@ -390,6 +390,7 @@ class Database
      */
     public function inTransaction(): bool
     {
+        $this->ensureConnection();
         return $this->pdo->inTransaction();
     }
 

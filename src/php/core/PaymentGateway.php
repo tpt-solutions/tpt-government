@@ -960,7 +960,16 @@ class GenericPaymentGateway implements PaymentGatewayInterface {
     }
 
     public function processPayment(array $paymentData): array {
-        // Mock payment processing
+        // No real provider is wired in. Failing closed: a payment that is not sent to a
+        // provider must not be recorded as paid. The simulated success below is only for
+        // tests and local demos, and needs the explicit 'mock' => true config.
+        if ((($this->config['mock'] ?? false) === true) !== true) {
+            return [
+                'success' => false,
+                'error' => "No payment provider is configured for '{$this->gatewayId}'. Payment was not processed."
+            ];
+        }
+
         return [
             'success' => true,
             'transaction_id' => uniqid('txn_'),

@@ -618,16 +618,19 @@ class TrafficParkingModule extends ServiceModule
             'notes' => $ticketData['notes'] ?? ''
         ];
 
-        // Save to database
-        $this->saveTrafficTicket($ticket);
-
-        // Update driver points if applicable
-        if ($violation['points'] > 0) {
-            $this->updateDriverPoints($ticketData['license_plate'], $violation['points']);
-        }
-
-        // Start workflow
-        $this->startTicketWorkflow($ticketNumber, 'traffic');
+        // Ticket, driver points and workflow are stored together or not at all.
+        $this->runAtomically(function () use ($ticket, $ticketNumber, $ticketData, $violation): void {
+            if (!$this->saveTrafficTicket($ticket)) {
+                throw new \RuntimeException("Could not save ticket $ticketNumber");
+            }
+            if ($violation['points'] > 0
+                && !$this->updateDriverPoints($ticketData['license_plate'], $violation['points'])) {
+                throw new \RuntimeException("Could not record driver points for $ticketNumber");
+            }
+            if (!$this->startTicketWorkflow($ticketNumber, 'traffic')) {
+                throw new \RuntimeException("Could not start the workflow for $ticketNumber");
+            }
+        });
 
         // Send notification
         $this->sendNotification('ticket_issued', null, [
@@ -1089,7 +1092,7 @@ class TrafficParkingModule extends ServiceModule
             return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving traffic ticket: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -1127,7 +1130,7 @@ class TrafficParkingModule extends ServiceModule
             return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving parking violation: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -1179,7 +1182,7 @@ class TrafficParkingModule extends ServiceModule
             return $db->run($sql, [$status, $ticketNumber]);
         } catch (\Exception $e) {
             error_log("Error updating ticket status: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -1200,7 +1203,7 @@ class TrafficParkingModule extends ServiceModule
             return $db->run($sql, [$date, $ticketNumber]);
         } catch (\Exception $e) {
             error_log("Error updating ticket payment date: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -1235,7 +1238,7 @@ class TrafficParkingModule extends ServiceModule
             }
         } catch (\Exception $e) {
             error_log("Error updating driver points: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -1314,7 +1317,7 @@ class TrafficParkingModule extends ServiceModule
             return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving ticket appeal: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -1360,7 +1363,7 @@ class TrafficParkingModule extends ServiceModule
             return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error updating appeal decision: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -1466,7 +1469,7 @@ class TrafficParkingModule extends ServiceModule
             return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error updating court integration: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 

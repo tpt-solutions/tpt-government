@@ -768,11 +768,15 @@ class BuildingConsentsModule extends ServiceModule
             'notes' => $applicationData['notes'] ?? ''
         ];
 
-        // Save to database
-        $this->saveBuildingConsentApplication($application);
-
-        // Create fee records
-        $this->createApplicationFees($applicationId, $fees);
+        // The application row and its fee records are stored together or not at all.
+        $this->runAtomically(function () use ($application, $applicationId, $fees): void {
+            if (!$this->saveBuildingConsentApplication($application)) {
+                throw new \RuntimeException("Could not save application $applicationId");
+            }
+            if (!$this->createApplicationFees($applicationId, $fees)) {
+                throw new \RuntimeException("Could not create fees for application $applicationId");
+            }
+        });
 
         return [
             'success' => true,
@@ -813,14 +817,18 @@ class BuildingConsentsModule extends ServiceModule
             ];
         }
 
-        // Update application status
-        $this->updateApplicationStatus($applicationId, 'submitted');
-
-        // Set lodgement date
-        $this->updateApplicationLodgementDate($applicationId, date('Y-m-d H:i:s'));
-
-        // Start workflow
-        $this->startConsentWorkflow($applicationId);
+        // Status, lodgement date and workflow move together.
+        $this->runAtomically(function () use ($applicationId): void {
+            if (!$this->updateApplicationStatus($applicationId, 'submitted')) {
+                throw new \RuntimeException("Could not record submission for $applicationId");
+            }
+            if (!$this->updateApplicationLodgementDate($applicationId, date('Y-m-d H:i:s'))) {
+                throw new \RuntimeException("Could not record lodgement date for $applicationId");
+            }
+            if (!$this->startConsentWorkflow($applicationId)) {
+                throw new \RuntimeException("Could not start the consent workflow for $applicationId");
+            }
+        });
 
         // Send notification
         $this->sendNotification('application_submitted', $application['applicant_id'], [
@@ -881,24 +889,28 @@ class BuildingConsentsModule extends ServiceModule
         // Calculate expiry date
         $expiryDate = date('Y-m-d H:i:s', strtotime("+{$this->config['consent_validity_years']} years"));
 
-        // Update application
-        $this->updateApplication($applicationId, [
-            'status' => 'approved',
-            'decision_date' => date('Y-m-d H:i:s'),
-            'expiry_date' => $expiryDate,
-            'consent_number' => $consentNumber,
-            'conditions' => $approvalData['conditions'] ?? [],
-            'notes' => $approvalData['notes'] ?? ''
-        ]);
-
-        // Create compliance requirements
-        $this->createComplianceRequirements($applicationId, $application['building_consent_type']);
-
-        // Schedule required inspections
-        $this->scheduleRequiredInspections($applicationId, $application['building_consent_type']);
-
-        // Advance workflow
-        $this->advanceWorkflow($applicationId, 'approved');
+        // Approval, compliance rows, inspections and the workflow step are one unit of work.
+        $this->runAtomically(function () use ($application, $applicationId, $expiryDate, $consentNumber, $approvalData): void {
+            if (!$this->updateApplication($applicationId, [
+                'status' => 'approved',
+                'decision_date' => date('Y-m-d H:i:s'),
+                'expiry_date' => $expiryDate,
+                'consent_number' => $consentNumber,
+                'conditions' => $approvalData['conditions'] ?? [],
+                'notes' => $approvalData['notes'] ?? ''
+            ])) {
+                throw new \RuntimeException("Could not record approval for $applicationId");
+            }
+            if (!$this->createComplianceRequirements($applicationId, $application['building_consent_type'])) {
+                throw new \RuntimeException("Could not create compliance requirements for $applicationId");
+            }
+            if (!$this->scheduleRequiredInspections($applicationId, $application['building_consent_type'])) {
+                throw new \RuntimeException("Could not schedule inspections for $applicationId");
+            }
+            if (!$this->advanceWorkflow($applicationId, 'approved')) {
+                throw new \RuntimeException("Could not advance the workflow for $applicationId");
+            }
+        });
 
         // Send notification
         $this->sendNotification('consent_approved', $application['applicant_id'], [
@@ -1066,6 +1078,14 @@ class BuildingConsentsModule extends ServiceModule
             return [
                 'success' => false,
                 'error' => 'Application must be approved before certificate can be issued'
+            ];
+        }
+
+        // The certificate records who issued it; the column is NOT NULL.
+        if (empty($certificateData['issued_by'])) {
+            return [
+                'success' => false,
+                'error' => 'issued_by is required'
             ];
         }
 
@@ -1539,7 +1559,7 @@ class BuildingConsentsModule extends ServiceModule
             return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving building consent application: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -1579,7 +1599,7 @@ class BuildingConsentsModule extends ServiceModule
             return $db->run($sql, [$status, $applicationId]);
         } catch (\Exception $e) {
             error_log("Error updating application status: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -1595,7 +1615,7 @@ class BuildingConsentsModule extends ServiceModule
             return $db->run($sql, [$date, $applicationId]);
         } catch (\Exception $e) {
             error_log("Error updating application lodgement date: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -1626,7 +1646,7 @@ class BuildingConsentsModule extends ServiceModule
             return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error updating application: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -1646,7 +1666,7 @@ class BuildingConsentsModule extends ServiceModule
             return $db->run($sql, [$updatedNotes, $applicationId]);
         } catch (\Exception $e) {
             error_log("Error adding application note: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -1803,7 +1823,7 @@ class BuildingConsentsModule extends ServiceModule
             return true;
         } catch (\Exception $e) {
             error_log("Error creating application fees: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -1853,7 +1873,7 @@ class BuildingConsentsModule extends ServiceModule
             return true;
         } catch (\Exception $e) {
             error_log("Error creating compliance requirements: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -1949,7 +1969,7 @@ class BuildingConsentsModule extends ServiceModule
             return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving building inspection: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -2003,7 +2023,7 @@ class BuildingConsentsModule extends ServiceModule
             return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error updating inspection: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -2037,8 +2057,8 @@ class BuildingConsentsModule extends ServiceModule
 
             $sql = "INSERT INTO building_certificates (
                 application_id, certificate_type, certificate_number,
-                issue_date, expiry_date, conditions, limitations, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+                issue_date, expiry_date, issued_by, conditions, limitations, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
             $params = [
                 $certificate['application_id'],
@@ -2046,6 +2066,7 @@ class BuildingConsentsModule extends ServiceModule
                 $certificate['certificate_number'],
                 $certificate['issue_date'],
                 $certificate['expiry_date'],
+                $certificate['issued_by'],
                 json_encode($certificate['conditions']),
                 $certificate['limitations'],
                 $certificate['status']
@@ -2054,7 +2075,7 @@ class BuildingConsentsModule extends ServiceModule
             return $db->run($sql, $params);
         } catch (\Exception $e) {
             error_log("Error saving building certificate: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 
@@ -2102,7 +2123,7 @@ class BuildingConsentsModule extends ServiceModule
             return $db->run($sql, [$status, $paymentDate, $paymentMethod, $invoiceNumber]);
         } catch (\Exception $e) {
             error_log("Error updating fee status: " . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 

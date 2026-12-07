@@ -1,6 +1,9 @@
 <?php
 /**
- * Integration tests for API Controller
+ * Integration tests for the API controller.
+ *
+ * Uses the real Request, Response, Session and Core\Database (on in-memory SQLite). Only the
+ * database engine differs from production.
  *
  * @package TPT
  * @subpackage Tests
@@ -11,356 +14,169 @@ namespace TPT\Tests\Integration;
 use PHPUnit\Framework\TestCase;
 use Core\ApiController;
 use Core\Database;
+use Core\DependencyInjection\Container;
 use Core\Request;
-use Core\Response;
-use Core\Router;
-use Core\Application;
+use Core\Session;
 use PDO;
+use TPT\Tests\Support\CapturingResponse;
+use TPT\Tests\Support\SqliteDatabase;
 
-/**
- * ApiControllerTest class
- *
- * Tests API controller endpoints integration
- */
 class ApiControllerTest extends TestCase
 {
-    /**
-     * @var ApiController
-     */
-    private ?ApiController $apiController = null;
+    private PDO $pdo;
 
-    /**
-     * @var Database
-     */
-    private ?Database $database = null;
-
-    /**
-     * @var PDO
-     */
-    private ?PDO $pdo = null;
-
-    /**
-     * @var Request
-     */
-    private ?Request $request = null;
-
-    /**
-     * @var Response
-     */
-    private ?Response $response = null;
-
-    /**
-     * Set up test environment
-     */
     protected function setUp(): void
     {
-        // Create in-memory SQLite database for testing
+        $_SESSION = [];
+        $_POST = [];
+
         $this->pdo = new PDO('sqlite::memory:');
         $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-
-        // Create users table for testing
-        $this->pdo->exec("
-            CREATE TABLE users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                username VARCHAR(50) NOT NULL UNIQUE,
-                email VARCHAR(255) NOT NULL UNIQUE,
-                password_hash VARCHAR(255) NOT NULL,
-                role VARCHAR(20) NOT NULL DEFAULT 'user',
-                status VARCHAR(20) NOT NULL DEFAULT 'active',
-                created_at DATETIME NOT NULL,
-                updated_at DATETIME NOT NULL
-            )
-        ");
-
-        // Mock Database class
-        $this->database = $this->getMockBuilder(Database::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['selectOne'])
-            ->getMock();
-
-        $this->database->method('selectOne')
-            ->willReturn(['count' => 5]); // Mock user count
-
-        // Create mock request and response
-        $this->request = $this->getMockBuilder(Request::class)
-            ->disableOriginalConstructor()
-            ->getMock();
-
-        $this->response = $this->getMockBuilder(Response::class)
-            ->disableOriginalConstructor()
-            ->getMock();
-
-        // Create API controller instance
-        // Controllers take a container; resolve the mocks through it
-        $container = new \Core\DependencyInjection\Container();
-        $container->singleton(Request::class, fn () => $this->request);
-        $container->singleton(Response::class, fn () => $this->response);
-        $container->singleton('database', fn () => $this->database);
-        $this->apiController = new ApiController($container);
+        $this->pdo->exec('CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL)');
+        $this->pdo->exec("INSERT INTO users (email) VALUES ('a@example.com'), ('b@example.com')");
+        Database::setInstance(new SqliteDatabase($this->pdo));
     }
 
-    /**
-     * Tear down test environment
-     */
-    /**
-     * Controllers take a DI container; resolve the mocks through it.
-     */
-    private function container(): \Core\DependencyInjection\Container
-    {
-        $container = new \Core\DependencyInjection\Container();
-        $container->singleton(Request::class, fn () => $this->request);
-        $container->singleton(Response::class, fn () => $this->response);
-        $container->singleton('database', fn () => $this->database);
-        return $container;
-    }
     protected function tearDown(): void
     {
-        $this->pdo = null;
-        $this->database = null;
-        $this->request = null;
-        $this->response = null;
-        $this->apiController = null;
+        Database::setInstance(null);
+        $_SESSION = [];
     }
 
     /**
-     * Test health endpoint
+     * @return array{0: ApiController, 1: CapturingResponse}
      */
-    public function testHealthEndpoint(): void
+    private function controller(bool $withDatabase = true): array
     {
-        // Capture output
-        ob_start();
-        $this->apiController->health();
-        $output = ob_get_clean();
-
-        $response = json_decode($output, true);
-
-        $this->assertIsArray($response);
-        $this->assertEquals('healthy', $response['status']);
-        $this->assertArrayHasKey('timestamp', $response);
-        $this->assertArrayHasKey('version', $response);
-        $this->assertArrayHasKey('services', $response);
-        $this->assertEquals('1.0.0', $response['version']);
+        $response = new CapturingResponse();
+        $container = new Container();
+        $container->singleton(Request::class, fn () => new Request());
+        $container->singleton(\Core\Response::class, fn () => $response);
+        if ($withDatabase) {
+            $container->singleton('database', fn () => Database::getInstance());
+        }
+        return [new ApiController($container), $response];
     }
 
-    /**
-     * Test info endpoint
-     */
-    public function testInfoEndpoint(): void
+    private function loginAs(array $roles): void
     {
-        ob_start();
-        $this->apiController->info();
-        $output = ob_get_clean();
-
-        $response = json_decode($output, true);
-
-        $this->assertIsArray($response);
-        $this->assertEquals('TPT Government Platform API', $response['name']);
-        $this->assertEquals('1.0.0', $response['version']);
-        $this->assertArrayHasKey('description', $response);
-        $this->assertArrayHasKey('endpoints', $response);
-        $this->assertArrayHasKey('features', $response);
-        $this->assertIsArray($response['endpoints']);
-        $this->assertIsArray($response['features']);
+        Session::authenticate(1, ['id' => 1, 'email' => 'a@example.com', 'roles' => $roles]);
     }
 
-    /**
-     * Test services endpoint
-     */
-    public function testServicesEndpoint(): void
+    public function testHealthReportsConnectedDatabaseAndAnonymousSession(): void
     {
-        ob_start();
-        $this->apiController->services();
-        $output = ob_get_clean();
+        [$controller, $response] = $this->controller();
 
-        $response = json_decode($output, true);
+        $controller->health();
 
-        $this->assertIsArray($response);
-        $this->assertArrayHasKey('services', $response);
-        $this->assertIsArray($response['services']);
-        $this->assertCount(5, $response['services']); // Should have 5 services
-
-        // Check first service structure
-        $firstService = $response['services'][0];
-        $this->assertArrayHasKey('id', $firstService);
-        $this->assertArrayHasKey('name', $firstService);
-        $this->assertArrayHasKey('description', $firstService);
-        $this->assertArrayHasKey('category', $firstService);
-        $this->assertEquals('permits', $firstService['id']);
-        $this->assertEquals('Permit Applications', $firstService['name']);
+        $this->assertSame(200, $response->getStatusCode());
+        $body = json_decode($response->getContent(), true);
+        $this->assertSame('healthy', $body['status']);
+        $health = $body;
+        $this->assertSame('connected', $health['services']['database']);
+        $this->assertSame('anonymous', $health['services']['session']);
     }
 
-    /**
-     * Test stats endpoint with admin role
-     */
-    public function testStatsEndpointWithAdminRole(): void
+    public function testHealthReportsDisconnectedWhenNoDatabaseIsConfigured(): void
     {
-        // Mock hasRole method to return true for admin
-        $apiController = $this->getMockBuilder(ApiController::class)
-            ->setConstructorArgs([$this->container()])
-            ->onlyMethods(['hasRole'])
-            ->getMock();
+        [$controller, $response] = $this->controller(false);
 
-        $apiController->method('hasRole')
-            ->with('admin')
-            ->willReturn(true);
+        $controller->health();
 
-        ob_start();
-        $apiController->stats();
-        $output = ob_get_clean();
-
-        $response = json_decode($output, true);
-
-        $this->assertIsArray($response);
-        $this->assertArrayHasKey('total_users', $response);
-        $this->assertArrayHasKey('active_sessions', $response);
-        $this->assertArrayHasKey('api_requests_today', $response);
-        $this->assertArrayHasKey('database_connections', $response);
-        $this->assertArrayHasKey('uptime', $response);
+        $body = json_decode($response->getContent(), true);
+        $health = $body;
+        $this->assertSame('disconnected', $health['services']['database']);
     }
 
-    /**
-     * Test stats endpoint without admin role
-     */
-    public function testStatsEndpointWithoutAdminRole(): void
+    public function testHealthReportsAuthenticatedSession(): void
     {
-        // Mock hasRole method to return false for admin
-        $apiController = $this->getMockBuilder(ApiController::class)
-            ->setConstructorArgs([$this->container()])
-            ->onlyMethods(['hasRole', 'error'])
-            ->getMock();
+        $this->loginAs(['user']);
+        [$controller, $response] = $this->controller();
 
-        $apiController->method('hasRole')
-            ->with('admin')
-            ->willReturn(false);
+        $controller->health();
 
-        $apiController->expects($this->once())
-            ->method('error')
-            ->with('Access denied', 403);
-
-        $apiController->stats();
+        $body = json_decode($response->getContent(), true);
+        $health = $body;
+        $this->assertSame('authenticated', $health['services']['session']);
     }
 
-    /**
-     * Test API response format
-     */
-    public function testApiResponseFormat(): void
+    public function testCsrfEndpointIssuesATokenThatIsStableWithinASession(): void
     {
-        ob_start();
-        $this->apiController->health();
-        $output = ob_get_clean();
+        [$first, $firstResponse] = $this->controller();
+        $first->csrfToken();
+        [$second, $secondResponse] = $this->controller();
+        $second->csrfToken();
 
-        // Verify it's valid JSON
-        $response = json_decode($output, true);
-        $this->assertNotNull($response);
-
-        // Verify JSON structure
-        $this->assertIsArray($response);
-        $this->assertArrayHasKey('status', $response);
-        $this->assertArrayHasKey('timestamp', $response);
-        $this->assertArrayHasKey('version', $response);
-        $this->assertArrayHasKey('services', $response);
+        $a = json_decode($firstResponse->getContent(), true);
+        $b = json_decode($secondResponse->getContent(), true);
+        $this->assertSame(64, strlen($a['csrf_token']));
+        $this->assertSame($a['csrf_token'], $b['csrf_token']);
     }
 
-    /**
-     * Test services data structure
-     */
-    public function testServicesDataStructure(): void
+    public function testInfoDocumentsTheEndpointsThatExist(): void
     {
-        ob_start();
-        $this->apiController->services();
-        $output = ob_get_clean();
+        [$controller, $response] = $this->controller();
 
-        $response = json_decode($output, true);
+        $controller->info();
 
-        foreach ($response['services'] as $service) {
-            $this->assertArrayHasKey('id', $service);
-            $this->assertArrayHasKey('name', $service);
-            $this->assertArrayHasKey('description', $service);
-            $this->assertArrayHasKey('category', $service);
+        $body = json_decode($response->getContent(), true);
+        $info = $body;
+        $this->assertSame('TPT Government Platform API', $info['name']);
+        $this->assertArrayHasKey('GET /api/health', $info['endpoints']);
+        $this->assertArrayHasKey('POST /api/auth/login', $info['endpoints']);
+    }
 
-            $this->assertIsString($service['id']);
-            $this->assertIsString($service['name']);
-            $this->assertIsString($service['description']);
-            $this->assertIsString($service['category']);
+    public function testServicesListsFiveUniqueServicesWithRequiredFields(): void
+    {
+        [$controller, $response] = $this->controller();
 
-            $this->assertNotEmpty($service['id']);
-            $this->assertNotEmpty($service['name']);
-            $this->assertNotEmpty($service['description']);
-            $this->assertNotEmpty($service['category']);
+        $controller->services();
+
+        $body = json_decode($response->getContent(), true);
+        $services = $body['services'];
+        $this->assertCount(5, $services);
+
+        $ids = array_column($services, 'id');
+        $this->assertSame($ids, array_unique($ids));
+        foreach ($services as $service) {
+            foreach (['id', 'name', 'description', 'category'] as $field) {
+                $this->assertArrayHasKey($field, $service);
+                $this->assertNotSame('', $service[$field]);
+            }
         }
     }
 
-    /**
-     * Test API info features structure
-     */
-    public function testApiInfoFeaturesStructure(): void
+    public function testStatsReturnsUserCountForAdmins(): void
     {
-        ob_start();
-        $this->apiController->info();
-        $output = ob_get_clean();
+        $this->loginAs(['admin', 'user']);
+        [$controller, $response] = $this->controller();
 
-        $response = json_decode($output, true);
+        $controller->stats();
 
-        $this->assertArrayHasKey('features', $response);
-        $this->assertIsArray($response['features']);
-
-        // Check that features contains expected AI integration
-        $this->assertArrayHasKey('AI Integration', $response['features']);
-        $this->assertStringContains('OpenAI', $response['features']['AI Integration']);
-        $this->assertStringContains('Anthropic', $response['features']['AI Integration']);
-        $this->assertStringContains('Gemini', $response['features']['AI Integration']);
+        $this->assertSame(200, $response->getStatusCode());
+        $body = json_decode($response->getContent(), true);
+        $stats = $body;
+        $this->assertSame(2, (int) $stats['total_users']);
+        $this->assertSame(1, $stats['database_connections']);
     }
 
-    /**
-     * Test API endpoints documentation
-     */
-    public function testApiEndpointsDocumentation(): void
+    public function testStatsIsRefusedToNonAdmins(): void
     {
-        ob_start();
-        $this->apiController->info();
-        $output = ob_get_clean();
+        $this->loginAs(['user']);
+        [$controller, $response] = $this->controller();
 
-        $response = json_decode($output, true);
+        $controller->stats();
 
-        $this->assertArrayHasKey('endpoints', $response);
-        $this->assertIsArray($response['endpoints']);
-
-        // Check that essential endpoints are documented
-        $this->assertArrayHasKey('GET /api/health', $response['endpoints']);
-        $this->assertArrayHasKey('POST /api/auth/login', $response['endpoints']);
-        $this->assertArrayHasKey('GET /api/user/profile', $response['endpoints']);
-        $this->assertArrayHasKey('GET /api/services', $response['endpoints']);
-        $this->assertArrayHasKey('POST /api/webhooks', $response['endpoints']);
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertStringNotContainsString('total_users', $response->getContent());
     }
 
-    /**
-     * Test health check with database connection
-     */
-    public function testHealthCheckWithDatabaseConnection(): void
+    public function testStatsIsRefusedToAnonymousVisitors(): void
     {
-        ob_start();
-        $this->apiController->health();
-        $output = ob_get_clean();
+        [$controller, $response] = $this->controller();
 
-        $response = json_decode($output, true);
+        $controller->stats();
 
-        $this->assertEquals('connected', $response['services']['database']);
-    }
-
-    /**
-     * Test health check services structure
-     */
-    public function testHealthCheckServicesStructure(): void
-    {
-        ob_start();
-        $this->apiController->health();
-        $output = ob_get_clean();
-
-        $response = json_decode($output, true);
-
-        $this->assertArrayHasKey('services', $response);
-        $this->assertIsArray($response['services']);
-        $this->assertArrayHasKey('database', $response['services']);
-        $this->assertArrayHasKey('session', $response['services']);
+        $this->assertSame(403, $response->getStatusCode());
     }
 }
