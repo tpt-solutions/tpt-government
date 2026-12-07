@@ -468,6 +468,11 @@ class BuildingConsentsModule extends ServiceModule
     public function __construct(array $config = [])
     {
         parent::__construct($config);
+
+        // consentTypes, feeStructures and the rest are filled by initializeModule(),
+        // which the base class runs lazily. This module's methods read those tables
+        // directly, so run it now; otherwise create() rejects every consent type.
+        $this->ensureInitialized();
     }
 
     /**
@@ -960,6 +965,12 @@ class BuildingConsentsModule extends ServiceModule
 
         // Check if inspection type is required for this application
         $application = $this->getBuildingConsentApplication($inspectionData['application_id']);
+        if (!$application) {
+            return [
+                'success' => false,
+                'error' => 'Application not found'
+            ];
+        }
         $consentType = $this->consentTypes[$application['building_consent_type']];
 
         if (!in_array($inspectionData['inspection_type'], $consentType['inspections_required'])) {

@@ -69,3 +69,6 @@ k8s/secrets.yaml
 # PHPUnit generated output
 tests/_output/
 .phpunit.cache/
+
+# Module runtime config written by ServiceModule::saveConfiguration() (tests write here too)
+config/modules/

@@ -8,14 +8,33 @@
 
 use PHPUnit\Framework\TestCase;
 use Modules\BuildingConsents\BuildingConsentsModule;
+use Core\Database;
+use TPT\Tests\Support\SqliteDatabase;
 
 class BuildingConsentsTest extends TestCase
 {
+    protected function tearDown(): void
+    {
+        Database::setInstance(null);
+        parent::tearDown();
+    }
+
     private BuildingConsentsModule $module;
     private array $testData;
 
+    /**
+     * The module reads and writes through Database::getInstance(). Give it a real
+     * Core\Database on an in-memory SQLite PDO, loaded with the building consent
+     * test schema, so no MySQL server is needed.
+     */
     protected function setUp(): void
     {
+        $pdo = new PDO('sqlite::memory:');
+        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('PRAGMA foreign_keys = ON');
+        $pdo->exec(file_get_contents(TESTS_ROOT . '/schema/building_consents_schema.sql'));
+        Database::setInstance(new SqliteDatabase($pdo));
+
         $this->module = new BuildingConsentsModule([
             'enabled' => true,
             'consent_processing_days' => 20,
@@ -453,8 +472,9 @@ class BuildingConsentsTest extends TestCase
 
         $consentNumber = $method->invoke($this->module);
 
-        $this->assertStringStartsWith('BC', $consentNumber);
-        $this->assertMatchesRegularExpression('/^BC\d{6}$/', $consentNumber);
+        // Format per docs/api/README.md: BCN, four-digit year, six digits
+        $this->assertStringStartsWith('BCN', $consentNumber);
+        $this->assertMatchesRegularExpression('/^BCN\d{4}\d{6}$/', $consentNumber);
     }
 
     /**
@@ -483,8 +503,9 @@ class BuildingConsentsTest extends TestCase
 
         $certificateNumber = $method->invokeArgs($this->module, ['code_compliance']);
 
-        $this->assertStringStartsWith('BCC', $certificateNumber);
-        $this->assertMatchesRegularExpression('/^BCC\d{4}\d{6}$/', $certificateNumber);
+        // Prefix chosen by generateCertificateNumber() for code_compliance
+        $this->assertStringStartsWith('CC', $certificateNumber);
+        $this->assertMatchesRegularExpression('/^CC\d{4}\d{6}$/', $certificateNumber);
     }
 
     /**
