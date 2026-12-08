@@ -3,7 +3,7 @@
 # Usage: docker build --target app -t tpt-government .
 
 # Base stage with common dependencies
-FROM php:8.2-apache AS base
+FROM php:8.6-apache AS base
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
