@@ -750,6 +750,32 @@ class TrafficParkingTest extends TestCase
     /**
      * A ticket is recorded for notification in the outbox. Nothing is sent, but nothing is dropped.
      */
+    public function testTicketWithOwnerEmailCarriesItForDelivery(): void
+    {
+        $ticket = $this->testData['valid_ticket'];
+        $ticket['owner_email'] = 'owner@example.test';
+
+        $this->assertTrue($this->module->createTrafficTicket($ticket)['success']);
+
+        $row = \Core\Database::getInstance()->selectOne(
+            "SELECT payload FROM notification_outbox WHERE notification_type = 'ticket_issued'"
+        );
+        $this->assertSame('owner@example.test', json_decode($row['payload'], true)['recipient_email']);
+    }
+
+    public function testTicketWithMalformedOwnerEmailDropsTheAddress(): void
+    {
+        $ticket = $this->testData['valid_ticket'];
+        $ticket['owner_email'] = 'owner@@example.test';
+
+        $this->assertTrue($this->module->createTrafficTicket($ticket)['success']);
+
+        $row = \Core\Database::getInstance()->selectOne(
+            "SELECT payload FROM notification_outbox WHERE notification_type = 'ticket_issued'"
+        );
+        $this->assertNull(json_decode($row['payload'], true)['recipient_email']);
+    }
+
     public function testIssuedTicketQueuesANotification(): void
     {
         $created = $this->module->createTrafficTicket($this->testData['valid_ticket']);

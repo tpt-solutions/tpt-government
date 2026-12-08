@@ -117,6 +117,31 @@ class NotificationWorkerTest extends TestCase
         $this->assertSame([], $this->transport->sent);
     }
 
+    public function testRowWithoutAUserIsDeliveredToThePayloadRecipient(): void
+    {
+        $id = $this->outbox->enqueue('ticket_issued', 'traffic_parking', null, [
+            'ticket_number' => 'TKT2',
+            'recipient_email' => 'owner@example.test',
+        ]);
+
+        $counts = $this->worker()->run();
+
+        $this->assertSame(1, $counts['sent']);
+        $this->assertSame('owner@example.test', $this->transport->sent[0][0]);
+        $this->assertSame('sent', $this->rowState($id)['status']);
+        $this->assertStringNotContainsString('owner@example.test', $this->transport->sent[0][2]);
+    }
+
+    public function testInvalidPayloadRecipientIsSkipped(): void
+    {
+        $this->outbox->enqueue('ticket_issued', 'traffic_parking', null, ['recipient_email' => 'not an address']);
+
+        $counts = $this->worker()->run();
+
+        $this->assertSame(1, $counts['skipped']);
+        $this->assertSame([], $this->transport->sent);
+    }
+
     public function testComposeNamesTheNotificationAndListsScalarDetails(): void
     {
         [$subject, $body] = NotificationWorker::compose(

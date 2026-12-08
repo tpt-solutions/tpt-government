@@ -39,7 +39,10 @@ class NotificationWorker
 
         foreach ($this->outbox->pending($limit) as $row) {
             $id = (int) $row['id'];
-            $address = $this->recipientAddress($row['user_id'] !== null ? (int) $row['user_id'] : null);
+            $address = $this->recipientAddress(
+                $row['user_id'] !== null ? (int) $row['user_id'] : null,
+                (string) $row['payload']
+            );
             if ($address === null) {
                 $counts['skipped']++;
                 continue;
@@ -60,14 +63,24 @@ class NotificationWorker
         return $counts;
     }
 
-    private function recipientAddress(?int $userId): ?string
+    /**
+     * The user's account address when the row names a user. Otherwise the payload's recipient_email,
+     * which is set when the issuer knows the owner's address (for example, on a traffic ticket).
+     */
+    private function recipientAddress(?int $userId, string $payloadJson): ?string
     {
-        if ($userId === null) {
-            return null;
+        if ($userId !== null) {
+            $user = $this->db->selectOne('SELECT email FROM users WHERE id = ?', [$userId]);
+            return self::validAddress($user['email'] ?? null);
         }
-        $user = $this->db->selectOne('SELECT email FROM users WHERE id = ?', [$userId]);
-        $email = trim((string) ($user['email'] ?? ''));
 
+        $data = json_decode($payloadJson, true);
+        return is_array($data) ? self::validAddress($data['recipient_email'] ?? null) : null;
+    }
+
+    private static function validAddress(mixed $value): ?string
+    {
+        $email = is_string($value) ? trim($value) : '';
         return filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : null;
     }
 
@@ -85,6 +98,9 @@ class NotificationWorker
         $subject = ucfirst(str_replace('_', ' ', $type));
         $lines = ["This is an automated notification about: {$subject}.", ''];
         foreach ($data as $key => $value) {
+            if ($key === 'recipient_email') {
+                continue; // routing data, not part of the message
+            }
             if (is_scalar($value) || $value === null) {
                 $lines[] = ucfirst(str_replace('_', ' ', (string) $key)) . ': ' . (string) $value;
             }

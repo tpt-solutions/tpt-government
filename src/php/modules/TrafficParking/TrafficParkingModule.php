@@ -637,7 +637,9 @@ class TrafficParkingModule extends ServiceModule
         $this->sendNotification('ticket_issued', null, [
             'ticket_number' => $ticketNumber,
             'license_plate' => $ticketData['license_plate'],
-            'fine_amount' => $violation['fine_amount']
+            'fine_amount' => $violation['fine_amount'],
+            // Optional. Set only when the issuer has the owner's email; the delivery worker sends to it.
+            'recipient_email' => self::optionalEmail($ticketData['owner_email'] ?? null),
         ]);
 
         return [
@@ -1285,6 +1287,13 @@ class TrafficParkingModule extends ServiceModule
      * is not wired in (it needs an HTTP client and uses PostgreSQL-only SQL), so this logs and
      * returns false. See todo.md, Traffic and Parking.
      */
+    /** A valid email address, or null. Anything else is dropped rather than stored. */
+    private static function optionalEmail(mixed $value): ?string
+    {
+        $email = is_string($value) ? trim($value) : '';
+        return filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : null;
+    }
+
     private function sendNotification(string $type, ?int $userId, array $data): bool
     {
         // Recorded as pending for delivery. Nothing is sent until a delivery worker and provider exist,

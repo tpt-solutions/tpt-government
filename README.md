@@ -298,7 +298,7 @@ MAIL_HOST=smtp.example.org MAIL_PORT=587 MAIL_FROM=noreply@example.org \
 MAIL_USERNAME=... MAIL_PASSWORD=... php scripts/deliver-notifications.php 50
 ```
 
-Without `MAIL_HOST`, the command sends nothing and reports how many rows are pending. Credentials are sent only after STARTTLS, which is on by default. Each row is retried up to `MAIL_MAX_ATTEMPTS` times (default 5). Ticket notifications have no recipient address yet, so they stay pending.
+Without `MAIL_HOST`, the command sends nothing and reports how many rows are pending. Credentials are sent only after STARTTLS, which is on by default. Each row is retried up to `MAIL_MAX_ATTEMPTS` times (default 5). A traffic ticket is emailed only when it is created with an `owner_email`. Other rows with no user or address stay pending.
 
 ## 🌍 Internationalization
 
