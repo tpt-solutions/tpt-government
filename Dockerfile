@@ -86,7 +86,7 @@ CMD ["apache2-foreground"]
 
 # ====================================================================================
 # Node stage: serves public/ with a live-reload dev server (used by docker-compose "node" service)
-FROM node:20-alpine AS node
+FROM node:26-alpine AS node
 
 WORKDIR /app
 
