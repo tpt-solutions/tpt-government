@@ -1,0 +1,11 @@
+{
+  "_sample": "FAKE sample data for demos and tests. Not a real person or organisation.",
+  "applicant_name": "SAMPLE Contact",
+  "email": "grants@example.test",
+  "organisation": "Sample Community Group",
+  "project_title": "Community garden (sample)",
+  "project_summary": "A fictional garden project used to test the workflow.",
+  "amount_requested": 2500,
+  "start_date": "2027-03-01",
+  "eligibility_confirmed": true
+}

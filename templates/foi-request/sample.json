@@ -1,0 +1,8 @@
+{
+  "_sample": "FAKE sample data for demos and tests. Not a real person.",
+  "requester_name": "SAMPLE Requester",
+  "email": "requester@example.test",
+  "request": "All council minutes that mention the fictional Sample Road project in 2026.",
+  "delivery": "email",
+  "postal_address": ""
+}

@@ -1,0 +1,32 @@
+{
+  "id": "information_request",
+  "name": "Official information request",
+  "description": "Ask for information or documents the agency holds.",
+  "fields": [
+    {"name": "requester_name", "type": "text", "label": "Your name", "required": true, "max_length": 120},
+    {"name": "email", "type": "email", "label": "Email address", "required": true},
+    {"name": "request", "type": "textarea", "label": "What information do you want?", "required": true, "max_length": 2000, "help": "Be as specific as you can about the documents, dates and topics."},
+    {"name": "delivery", "type": "select", "label": "How do you want it?", "required": true, "options": ["email", "post", "collect"]},
+    {"name": "postal_address", "type": "textarea", "label": "Postal address (if post)", "max_length": 300}
+  ],
+  "workflow": {
+    "initial": "received",
+    "roles": {"information_officer": "Information officer", "reviewer": "Senior reviewer"},
+    "states": {
+      "received": {"label": "Received", "sla_days": 2},
+      "searching": {"label": "Searching records", "sla_days": 15},
+      "reviewing": {"label": "Reviewing for release", "sla_days": 5},
+      "released": {"label": "Released"},
+      "refused": {"label": "Refused in part or whole", "requires_reason": true}
+    },
+    "transitions": {"received": ["searching"], "searching": ["reviewing", "refused"], "reviewing": ["released", "refused"]},
+    "transitions_roles": {"received>searching": ["information_officer"], "searching>reviewing": ["information_officer"], "searching>refused": ["information_officer"], "reviewing>released": ["reviewer"], "reviewing>refused": ["reviewer"]}
+  },
+  "notifications": {
+    "received": {"subject": "We received your request {case_ref}", "body": "Your request {case_ref} is logged. We will tell you when we have an answer.", "sms": "Request {case_ref} logged."},
+    "searching": {"subject": "We are searching for your information ({case_ref})", "body": "We are looking through records for {case_ref}.", "sms": "{case_ref}: searching."},
+    "reviewing": {"subject": "Your request {case_ref} is being reviewed", "body": "Before release, a senior reviewer checks {case_ref}.", "sms": "{case_ref}: under review."},
+    "released": {"subject": "Your information for {case_ref}", "body": "Your information for {case_ref} is attached or ready to collect.", "sms": "{case_ref} ready."},
+    "refused": {"subject": "Decision on request {case_ref}", "body": "We cannot release everything you asked for in {case_ref}. The reasons and your review rights are in the letter.", "sms": "{case_ref}: decision letter sent."}
+  }
+}

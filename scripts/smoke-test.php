@@ -116,11 +116,35 @@ smoke_check($results, 'GET /api/csrf returns a token', $csrf['status'] === 200 &
 $loginEmail = getenv('TPT_SMOKE_EMAIL') ?: '';
 $loginPassword = getenv('TPT_SMOKE_PASSWORD') ?: '';
 
+/**
+ * Value of a cookie in a Netscape-format cookie jar written by curl, or '' when absent.
+ * HttpOnly cookies are written with a "#HttpOnly_" prefix on the domain field.
+ */
+function smoke_cookie_value(string $jarPath, string $name): string
+{
+    foreach (file($jarPath, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+        $line = str_replace('#HttpOnly_', '', $line);
+        $fields = explode("\t", $line);
+        if (count($fields) === 7 && $fields[5] === $name) {
+            return $fields[6];
+        }
+    }
+    return '';
+}
+
 if ($token !== '' && $loginEmail !== '' && $loginPassword !== '') {
+    $sessionBefore = smoke_cookie_value($jar, 'TPT_GOV_SESSION');
     $body = json_encode(['email' => $loginEmail, 'password' => $loginPassword]);
     $ok = smoke_request('POST', $base . '/api/auth/login', ['Content-Type: application/json', "X-CSRF-Token: {$token}"], $body, $jar);
     smoke_check($results, 'valid login is 200', $ok['status'] === 200, "got {$ok['status']}");
     smoke_check($results, 'login response has no password hash', !str_contains($ok['body'], '$2y$') && !str_contains($ok['body'], 'password_hash'), '');
+    $sessionAfter = smoke_cookie_value($jar, 'TPT_GOV_SESSION');
+    smoke_check(
+        $results,
+        'login rotates the session ID (session fixation)',
+        $sessionBefore !== '' && $sessionAfter !== '' && $sessionBefore !== $sessionAfter,
+        'before: ' . ($sessionBefore !== '' ? 'set' : 'missing') . ', after: ' . ($sessionAfter !== '' ? 'set' : 'missing')
+    );
 
     $admin = smoke_request('GET', $base . '/admin', [], null, $jar);
     smoke_check($results, 'valid login reaches /admin with admin role', $admin['status'] === 200, "got {$admin['status']}");

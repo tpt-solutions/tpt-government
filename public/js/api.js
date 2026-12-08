@@ -1,3 +1,5 @@
+/* global OfflineQueue */ // loaded first by index.html (offline-queue.js)
+
 /**
  * TPT Government Platform - API Client
  * Handles all communication with the backend API
@@ -128,11 +130,38 @@ class APIClient {
 
             // Handle network errors
             if (error.name === 'TypeError' && error.message.includes('fetch')) {
+                // Opted-in submissions are kept on the device and sent when the connection returns
+                if (options.queueOffline && typeof OfflineQueue !== 'undefined' && !endpoint.startsWith('http')) {
+                    const queue = this.offlineQueue || (this.offlineQueue = new OfflineQueue());
+                    await queue.enqueue({ url: `/api${endpoint}`, method: config.method, body: config.body });
+                    return { queued: true, message: 'Saved on this device. It will be sent when you are back online.' };
+                }
                 throw new Error('Network error - please check your connection');
             }
 
             throw error;
         }
+    }
+
+    /**
+     * Send submissions saved while offline. Needs a signed-in session, so it runs from the page.
+     * Returns the flush result from OfflineQueue.
+     */
+    async flushOfflineQueue() {
+        if (typeof OfflineQueue === 'undefined') {
+            return { sent: 0, rejected: [], pending: 0, stoppedReason: 'unsupported' };
+        }
+        const queue = this.offlineQueue || (this.offlineQueue = new OfflineQueue());
+        return queue.flush(
+            (url, init) => fetch(`${this.baseURL}${url}`, init),
+            async () => {
+                const headers = { 'X-CSRF-Token': await this.getCsrfToken(true) };
+                if (this.token) {
+                    headers['Authorization'] = `Bearer ${this.token}`;
+                }
+                return headers;
+            }
+        );
     }
 
     /**

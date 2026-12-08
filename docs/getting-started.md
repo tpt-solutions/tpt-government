@@ -108,8 +108,8 @@ Wildcards are ignored.
 
 ## What is not covered yet
 
-- A demo data set and a setup wizard
-- `bin/tpt` commands other than `user:create` (`migrate`, `seed`, `make:module`, `health`)
-- The Docker Compose stack as a single command. The Dockerfile builds (`docker build --target app .`); the full Compose stack has not been run end to end.
+- Service modules are not routed yet, so the web portal does not offer building consents or traffic tickets.
+- `bin/tpt health` is not implemented.
+- Installing for production: see [admin/installation.md](admin/installation.md). The setup wizard (`bin/tpt setup`) and demo data (`docker compose --profile demo`) are described there.
 
 [Back to README](../README.md)

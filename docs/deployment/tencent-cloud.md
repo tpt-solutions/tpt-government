@@ -707,4 +707,4 @@ Your government platform will be running on Tencent Cloud's robust global infras
 
 ---
 
-[← Alibaba Cloud Guide](alibaba-cloud.md) | [Getting Started](../getting-started.md) | [Deployment Options](../README.md#deployment-options)
+[← Alibaba Cloud Guide](alibaba-cloud.md) | [Getting Started](../getting-started.md) | [Deployment Options](../../README.md#deployment-options)

@@ -1,0 +1,33 @@
+{
+  "id": "licence_application",
+  "name": "Licence or permit application",
+  "description": "Apply for a licence to run a business or activity from premises.",
+  "fields": [
+    {"name": "applicant_name", "type": "text", "label": "Full name", "required": true, "max_length": 120},
+    {"name": "email", "type": "email", "label": "Email address", "required": true},
+    {"name": "phone", "type": "text", "label": "Phone number", "max_length": 30},
+    {"name": "licence_type", "type": "select", "label": "Licence type", "required": true, "options": ["food", "alcohol", "market_stall", "other"]},
+    {"name": "premises_address", "type": "textarea", "label": "Premises address", "required": true, "max_length": 300, "help": "The address where the activity will take place."},
+    {"name": "start_date", "type": "date", "label": "Intended start date", "required": true},
+    {"name": "activity_description", "type": "textarea", "label": "Describe the activity", "max_length": 1000, "help": "What you will sell or do, and when."},
+    {"name": "fee_acknowledged", "type": "checkbox", "label": "I understand the fee is payable on approval", "required": true}
+  ],
+  "workflow": {
+    "initial": "submitted",
+    "roles": {"officer": "Assessing officer", "manager": "Approving manager"},
+    "states": {
+      "submitted": {"label": "Submitted", "sla_days": 2},
+      "under_review": {"label": "Under review", "sla_days": 20},
+      "approved": {"label": "Approved"},
+      "refused": {"label": "Refused", "requires_reason": true}
+    },
+    "transitions": {"submitted": ["under_review"], "under_review": ["approved", "refused"]},
+    "transitions_roles": {"submitted>under_review": ["officer"], "under_review>approved": ["manager"], "under_review>refused": ["officer", "manager"]}
+  },
+  "notifications": {
+    "submitted": {"subject": "We received your application {case_ref}", "body": "Thanks. Your {service} application {case_ref} is with us.", "sms": "Application {case_ref} received."},
+    "under_review": {"subject": "Your application {case_ref} is being assessed", "body": "An officer is now assessing {case_ref}.", "sms": "{case_ref} is being assessed."},
+    "approved": {"subject": "Application {case_ref} approved", "body": "Your {service} application {case_ref} is approved. The fee is payable as set out in the notice.", "sms": "{case_ref} approved."},
+    "refused": {"subject": "Application {case_ref} was not approved", "body": "We could not approve {case_ref}. The reason is in the decision letter.", "sms": "{case_ref} not approved. See your email."}
+  }
+}

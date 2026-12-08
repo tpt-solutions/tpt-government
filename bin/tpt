@@ -5,7 +5,15 @@
  *
  * Usage:
  *   php bin/tpt help
+ *   php bin/tpt setup [--agency="..."] [--admin-email=...] [--admin-name=...] [--modules=a,b] [--force]
  *   php bin/tpt user:create --email=ops@agency.example --name="Ops Admin" [--role=admin|user]
+ *   php bin/tpt seed --profile=demo [--seed=42] [--citizens=12] [--applications=8] [--tickets=12]
+ *   php bin/tpt seed --profile=demo --print      (generated data as JSON; touches no database)
+ *   php bin/tpt make:module <CamelCaseName>
+ *
+ * setup writes .env from .env.example, runs the migrations and creates the first admin account.
+ * seed loads fake demo data through the real modules. It refuses to run unless APP_ENV is local,
+ * development, demo or testing.
  *
  * user:create reads the password from the TPT_PASSWORD environment variable, or
  * from standard input when --password-stdin is given. It is never accepted as a
@@ -18,11 +26,12 @@
  * Exit codes: 0 success, 1 failure, 2 usage error.
  */
 
-require_once dirname(__DIR__) . '/src/php/bootstrap/env.php';
-tpt_load_env(dirname(__DIR__) . '/.env');
+require_once dirname(__DIR__) . '/src/php/bootstrap/cli.php';
 
 const TPT_MIN_PASSWORD_LENGTH = 12;
 const TPT_ALLOWED_ROLES = ['admin', 'user'];
+const TPT_SEED_ENVIRONMENTS = ['local', 'development', 'demo', 'testing'];
+const TPT_MODULES = ['building_consents', 'traffic_parking'];
 
 /**
  * Print a line to stderr.
@@ -159,17 +168,506 @@ function tpt_cmd_user_create(array $argv): int
 }
 
 /**
+ * Insert an active account with a bcrypt hash. Both role columns are written (see user:create).
+ */
+function tpt_insert_account(PDO $pdo, string $email, string $name, string $role, string $password): int
+{
+    $stmt = $pdo->prepare(
+        'INSERT INTO users (email, password_hash, name, role, roles, active, email_verified)
+         VALUES (?, ?, ?, ?, ?, 1, 1)'
+    );
+    $stmt->execute([$email, password_hash($password, PASSWORD_DEFAULT), $name, $role, json_encode([$role])]);
+    return (int) $pdo->lastInsertId();
+}
+
+function tpt_account_exists(PDO $pdo, string $email): bool
+{
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM users WHERE email = ?');
+    $stmt->execute([$email]);
+    return (int) $stmt->fetchColumn() > 0;
+}
+
+/**
+ * An integer option, or the default when absent. Null when it is present but not a whole number.
+ */
+function tpt_int_option(array $options, string $key, int $default): ?int
+{
+    if (!isset($options[$key])) {
+        return $default;
+    }
+    return is_string($options[$key]) && ctype_digit($options[$key]) ? (int) $options[$key] : null;
+}
+
+/**
+ * Use the option if given. Otherwise ask, when stdin is a terminal, and fall back to the default.
+ */
+function tpt_option_or_prompt(array $options, string $key, string $label, string $default, bool $interactive): string
+{
+    if (isset($options[$key]) && is_string($options[$key]) && $options[$key] !== '') {
+        return trim($options[$key]);
+    }
+    if (!$interactive) {
+        return $default;
+    }
+    echo $label . ($default !== '' ? " [{$default}]" : '') . ': ';
+    $line = fgets(STDIN);
+    $answer = $line === false ? '' : trim($line);
+    return $answer !== '' ? $answer : $default;
+}
+
+/**
+ * seed - load fake demo data through the real modules (I10, U1).
+ */
+function tpt_cmd_seed(array $argv): int
+{
+    $options = tpt_parse_options($argv);
+
+    if (($options['profile'] ?? '') !== 'demo') {
+        tpt_err('--profile=demo is required.');
+        return 2;
+    }
+
+    $seed = tpt_int_option($options, 'seed', 42);
+    $citizens = tpt_int_option($options, 'citizens', 12);
+    $applications = tpt_int_option($options, 'applications', 8);
+    $tickets = tpt_int_option($options, 'tickets', 12);
+    if ($seed === null || $citizens === null || $applications === null || $tickets === null) {
+        tpt_err('--seed, --citizens, --applications and --tickets must be whole numbers.');
+        return 2;
+    }
+
+    try {
+        $data = (new \Core\Synthetic\DemoDataGenerator($seed))->generate($citizens, $applications, $tickets);
+    } catch (\InvalidArgumentException $e) {
+        tpt_err($e->getMessage());
+        return 2;
+    }
+
+    // Printing touches no database, so it is allowed in any environment.
+    if (isset($options['print'])) {
+        echo json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+        return 0;
+    }
+
+    $appEnv = strtolower((string) (getenv('APP_ENV') ?: ''));
+    if (!in_array($appEnv, TPT_SEED_ENVIRONMENTS, true)) {
+        tpt_err("Refusing to seed: APP_ENV is '{$appEnv}'. Demo data is only loaded when APP_ENV is one of: "
+            . implode(', ', TPT_SEED_ENVIRONMENTS) . '.');
+        return 2;
+    }
+
+    $adminEmail = isset($options['admin-email']) && is_string($options['admin-email'])
+        ? trim($options['admin-email'])
+        : 'demo-admin@example.test';
+    if (filter_var($adminEmail, FILTER_VALIDATE_EMAIL) === false) {
+        tpt_err('--admin-email is not a valid address.');
+        return 2;
+    }
+
+    try {
+        $pdo = tpt_connect();
+    } catch (PDOException $e) {
+        tpt_err('Database connection failed: ' . $e->getMessage());
+        return 1;
+    }
+
+    if (tpt_account_exists($pdo, $adminEmail)) {
+        echo "Demo admin {$adminEmail} already exists; its password is unchanged.\n";
+    } else {
+        // Random, shown once, never stored in plain text. Nothing is written to disk.
+        $password = bin2hex(random_bytes(12));
+        tpt_insert_account($pdo, $adminEmail, 'Demo Administrator', 'admin', $password);
+        echo "Demo admin: {$adminEmail}\n";
+        echo "Demo admin password (shown once): {$password}\n";
+    }
+
+    $seeder = new \Core\Synthetic\DemoSeeder($pdo);
+    if ($seeder->isLoaded() && !isset($options['force'])) {
+        echo "Demo data is already loaded in this database, so nothing was added. Use --force to add another set.\n";
+        return 0;
+    }
+
+    $report = $seeder->load($data);
+    echo "Loaded:{$report['citizens']} accounts, {$report['applications']} building consent applications, "
+        . "{$report['tickets']} traffic tickets (seed {$seed}).\n";
+    foreach ($report['errors'] as $error) {
+        tpt_err('Not loaded: ' . $error);
+    }
+    return $report['errors'] === [] ? 0 : 1;
+}
+
+/**
+ * setup - first-run wizard: writes .env, runs the migrations and creates the first admin (U2).
+ */
+function tpt_cmd_setup(array $argv): int
+{
+    $options = tpt_parse_options($argv);
+    $envPath = ROOT_PATH . '/.env';
+    if (is_file($envPath) && !isset($options['force'])) {
+        tpt_err('.env already exists. Use --force to replace it. Nothing was changed.');
+        return 1;
+    }
+
+    $interactive = function_exists('stream_isatty') && stream_isatty(STDIN);
+    $agency = tpt_option_or_prompt($options, 'agency', 'Agency name', 'TPT Government Platform', $interactive);
+    $url = tpt_option_or_prompt($options, 'app-url', 'Public URL', 'http://localhost:8080', $interactive);
+    $appEnv = tpt_option_or_prompt($options, 'env', 'Environment (production, staging, local)', 'production', $interactive);
+    $dbHost = tpt_option_or_prompt($options, 'db-host', 'Database host', getenv('DB_HOST') ?: '127.0.0.1', $interactive);
+    $dbPort = tpt_option_or_prompt($options, 'db-port', 'Database port', getenv('DB_PORT') ?: '3306', $interactive);
+    $dbName = tpt_option_or_prompt($options, 'db-name', 'Database name', 'tpt_government', $interactive);
+    $dbUser = tpt_option_or_prompt($options, 'db-user', 'Database user', getenv('DB_USER') ?: 'tpt_gov_user', $interactive);
+    $modules = tpt_option_or_prompt($options, 'modules', 'Enabled modules (' . implode(',', TPT_MODULES) . ')', implode(',', TPT_MODULES), $interactive);
+    $adminEmail = tpt_option_or_prompt($options, 'admin-email', 'Admin email', '', $interactive);
+    $adminName = tpt_option_or_prompt($options, 'admin-name', 'Admin name', 'Administrator', $interactive);
+
+    // Validate everything before anything is written.
+    if (filter_var($adminEmail, FILTER_VALIDATE_EMAIL) === false) {
+        tpt_err('A valid --admin-email is required.');
+        return 2;
+    }
+    if (!preg_match('/^[A-Za-z0-9_]+$/', $dbName)) {
+        tpt_err('--db-name may contain only letters, digits and underscores.');
+        return 2;
+    }
+    $enabled = array_values(array_filter(array_map('trim', explode(',', $modules))));
+    foreach ($enabled as $module) {
+        if (!in_array($module, TPT_MODULES, true)) {
+            tpt_err("Unknown module '{$module}'. Choose from: " . implode(', ', TPT_MODULES) . '.');
+            return 2;
+        }
+    }
+    $password = tpt_read_password($options);
+    if ($password === null) {
+        tpt_err('Set TPT_PASSWORD in the environment, or pass --password-stdin, for the admin account.');
+        return 2;
+    }
+    if (strlen($password) < TPT_MIN_PASSWORD_LENGTH) {
+        tpt_err('The password must be at least ' . TPT_MIN_PASSWORD_LENGTH . ' characters.');
+        return 2;
+    }
+    $dbPassword = (string) getenv('DB_PASSWORD');
+    if ($dbPassword === '') {
+        tpt_err('Set DB_PASSWORD in the environment. It is not accepted as an argument (process lists and shell history).');
+        return 2;
+    }
+
+    try {
+        $values = [
+            'APP_NAME' => $agency,
+            'APP_ENV' => $appEnv,
+            'APP_DEBUG' => 'false',
+            'APP_URL' => $url,
+            'DB_HOST' => $dbHost,
+            'DB_PORT' => $dbPort,
+            'DB_NAME' => $dbName,
+            'DB_USER' => $dbUser,
+            'DB_PASSWORD' => $dbPassword,
+            'ENABLED_MODULES' => implode(',', $enabled),
+        ];
+        $example = (string) file_get_contents(ROOT_PATH . '/.env.example');
+        $contents = \Core\Setup\EnvFile::render($example, $values);
+    } catch (\InvalidArgumentException $e) {
+        tpt_err($e->getMessage());
+        return 2;
+    }
+
+    if (file_put_contents($envPath, $contents . "\n") === false) {
+        tpt_err("Could not write {$envPath}.");
+        return 1;
+    }
+    echo "Wrote .env\n";
+
+    // The migrator and the connection below read the same values from the environment.
+    foreach (['DB_HOST' => $dbHost, 'DB_PORT' => $dbPort, 'DB_NAME' => $dbName, 'DB_USER' => $dbUser] as $key => $value) {
+        putenv("{$key}={$value}");
+    }
+    putenv("DB_PASSWORD={$dbPassword}");
+
+    $migrate = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(ROOT_PATH . '/src/php/migrations/migrate.php');
+    passthru($migrate, $migrateExit);
+    if ($migrateExit !== 0) {
+        tpt_err('Migrations failed. Fix the cause and run: php src/php/migrations/migrate.php');
+        return 1;
+    }
+
+    try {
+        $pdo = tpt_connect();
+        if (tpt_account_exists($pdo, $adminEmail)) {
+            echo "Account {$adminEmail} already exists; it was not changed.\n";
+        } else {
+            tpt_insert_account($pdo, $adminEmail, $adminName, 'admin', $password);
+            echo "Created admin account {$adminEmail}.\n";
+        }
+    } catch (PDOException $e) {
+        tpt_err('Database connection failed: ' . $e->getMessage());
+        return 1;
+    }
+
+    echo "\nSetup complete. Start the app with:\n  php -S 127.0.0.1:8080 -t public\n";
+    echo "Then sign in as {$adminEmail}. Demo data: php bin/tpt seed --profile=demo (local and demo environments only).\n";
+    return 0;
+}
+
+/**
+ * make:module - scaffold a service module and its smoke test (T4).
+ */
+function tpt_cmd_make_module(array $argv): int
+{
+    $name = $argv[0] ?? '';
+    if ($name === '') {
+        tpt_err('Usage: php bin/tpt make:module <CamelCaseName>');
+        return 2;
+    }
+    try {
+        $files = (new \Core\Scaffold\ModuleScaffolder(ROOT_PATH))->make($name);
+    } catch (\InvalidArgumentException $e) {
+        tpt_err($e->getMessage());
+        return 2;
+    } catch (\RuntimeException $e) {
+        tpt_err($e->getMessage());
+        return 1;
+    }
+    foreach ($files as $file) {
+        echo "Wrote {$file}\n";
+    }
+    echo "The module is experimental and is not routed. Run: php vendor/bin/phpunit tests/Unit/Modules/{$name}ModuleTest.php\n";
+    return 0;
+}
+
+/**
  * help - list commands.
  */
+function tpt_cmd_migrate(array $argv): int
+{
+    if ($argv !== []) {
+        tpt_err("migrate takes no options. Run: php bin/tpt help");
+        return 2;
+    }
+    // Runs src/php/migrations/migrate.php in its own process, so its output and exit code pass through.
+    $command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(ROOT_PATH . '/src/php/migrations/migrate.php');
+    passthru($command, $exit);
+    return $exit === 0 ? 0 : 1;
+}
+
+function tpt_cmd_openapi(array $argv): int
+{
+    $out = ROOT_PATH . '/docs/api/openapi.json';
+    foreach ($argv as $arg) {
+        if (str_starts_with($arg, '--out=')) {
+            $out = substr($arg, 6);
+        } else {
+            tpt_err("Unknown option: {$arg}");
+            return 2;
+        }
+    }
+
+    // Builds the same routes the web entry point registers. No database connection is made.
+    $app = new Core\Application();
+    $generator = new Core\OpenAPIDocumentationGenerator();
+    $generator->setApiInfo([
+        'title' => 'TPT Government Platform API',
+        'version' => '1.0.0',
+        'description' => 'Routes registered by the application. Generated by bin/tpt openapi.',
+    ]);
+    // The generator's defaults name a made-up contact and API hosts. Replace them with placeholders
+    // so the file does not describe a deployment that does not exist.
+    $generator->setServers([
+        ['url' => 'https://portal.example.gov.nz', 'description' => 'Replace with your portal address'],
+    ]);
+    $spec = $generator->generateDocumentation([], $app->getRouter()->getRoutes());
+    unset($spec['info']['contact']);
+
+    $json = json_encode($spec, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "
+";
+    if (!is_dir(dirname($out))) {
+        mkdir(dirname($out), 0775, true);
+    }
+    if (file_put_contents($out, $json) === false) {
+        tpt_err("Could not write {$out}");
+        return 1;
+    }
+    echo "Wrote " . count($spec['paths']) . " path(s) to {$out}
+";
+    return 0;
+}
+
+function tpt_cmd_health(array $argv): int
+{
+    if ($argv !== []) {
+        tpt_err('health takes no options. Run: php bin/tpt help');
+        return 2;
+    }
+
+    $failures = 0;
+    $report = function (string $status, string $check, string $detail) use (&$failures): void {
+        if ($status === 'FAIL') {
+            $failures++;
+        }
+        echo str_pad($status, 5) . ' ' . str_pad($check, 16) . ' ' . $detail . "\n";
+    };
+
+    // Settings that must be right in production
+    $env = getenv('APP_ENV') ?: '(not set)';
+    $debug = strtolower((string) getenv('APP_DEBUG')) === 'true';
+    $report('OK', 'APP_ENV', $env);
+    if ($env === '(not set)') {
+        $report('WARN', 'APP_ENV', 'not set; the environment is then taken from the hostname or config. Set it in .env');
+    }
+    if ($debug && in_array($env, ['production', 'staging'], true)) {
+        $report('FAIL', 'APP_DEBUG', 'true in ' . $env . '; errors would be shown to users');
+    } else {
+        $report('OK', 'APP_DEBUG', $debug ? 'true' : 'false');
+    }
+
+    // Database reachable, and migrations applied
+    try {
+        $pdo = tpt_connect();
+        $pdo->query('SELECT 1');
+        $report('OK', 'database', 'connected to ' . (getenv('DB_NAME') ?: 'tpt_government'));
+    } catch (PDOException $e) {
+        $report('FAIL', 'database', 'cannot connect: ' . $e->getMessage());
+        return 1;
+    }
+
+    $files = array_map('basename', glob(ROOT_PATH . '/src/php/migrations/*.sql') ?: []);
+    try {
+        $applied = $pdo->query('SELECT filename FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
+        $pending = array_values(array_diff($files, $applied));
+    } catch (PDOException) {
+        $pending = $files;
+    }
+    if ($pending === []) {
+        $report('OK', 'migrations', count($files) . ' applied');
+    } else {
+        $report('FAIL', 'migrations', count($pending) . ' not applied: ' . implode(', ', $pending) . ' (run: php bin/tpt migrate)');
+    }
+
+    // Logs must be writable, or errors are lost
+    $logs = ROOT_PATH . '/logs';
+    if (!is_dir($logs)) {
+        $report('WARN', 'logs', "{$logs} does not exist; it is created on first use");
+    } elseif (!is_writable($logs)) {
+        $report('FAIL', 'logs', "{$logs} is not writable");
+    } else {
+        $report('OK', 'logs', 'writable');
+    }
+
+    echo $failures === 0 ? "Health: OK\n" : "Health: {$failures} problem(s)\n";
+    return $failures === 0 ? 0 : 1;
+}
+
+function tpt_cmd_import_csv(array $argv): int
+{
+    $positional = array_values(array_filter($argv, static fn($a) => strncmp($a, '--', 2) !== 0));
+    $options = tpt_parse_options($argv);
+    $allowed = ['commit', 'actor-id'];
+    foreach (array_keys($options) as $key) {
+        if (!in_array($key, $allowed, true)) {
+            tpt_err("Unknown option: --{$key}");
+            return 2;
+        }
+    }
+    if (count($positional) !== 2) {
+        tpt_err('Usage: php bin/tpt import:csv <service.json> <cases.csv> [--commit --actor-id=N]');
+        return 2;
+    }
+    [$serviceFile, $csvFile] = $positional;
+
+    $commit = isset($options['commit']);
+    $actorId = null;
+    if ($commit) {
+        $actorId = filter_var($options['actor-id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($actorId === false || $actorId === null) {
+            tpt_err('--commit needs --actor-id=N, the id of the staff account that owns the import');
+            return 2;
+        }
+    }
+
+    try {
+        $definition = \Core\Declarative\ServiceDefinition::fromFile($serviceFile);
+    } catch (\Throwable $e) {
+        tpt_err('Service definition: ' . $e->getMessage());
+        return 2;
+    }
+    if (!is_file($csvFile) || !is_readable($csvFile)) {
+        tpt_err("Cannot read {$csvFile}");
+        return 2;
+    }
+    $csv = (string) file_get_contents($csvFile);
+
+    $runtime = new \Core\Declarative\ServiceRuntime();
+    $importer = new \Core\Declarative\CsvImporter($definition, $runtime);
+    $report = $commit ? $importer->import($csv, $actorId) : $importer->dryRun($csv);
+
+    echo "Service: {$definition->id()}\n";
+    echo "Rows: {$report['rows']}, valid: {$report['valid']}, with errors: " . count($report['errors']) . "\n";
+    foreach ($report['header_errors'] as $problem) {
+        echo "Header: {$problem}\n";
+    }
+    $shown = array_slice($report['errors'], 0, 50);
+    foreach ($shown as $error) {
+        $where = $error['field'] !== '' ? " ({$error['field']})" : '';
+        echo "Row {$error['row']}{$where}: {$error['message']}\n";
+    }
+    if (count($report['errors']) > count($shown)) {
+        echo '... and ' . (count($report['errors']) - count($shown)) . " more\n";
+    }
+
+    if (!$commit) {
+        echo $report['header_errors'] === [] && $report['errors'] === []
+            ? "Dry run passed. Nothing was written. Re-run with --commit --actor-id=N to create the cases.\n"
+            : "Dry run failed. Nothing was written. Fix the file and check again.\n";
+        return $report['header_errors'] === [] && $report['errors'] === [] ? 0 : 1;
+    }
+
+    if ($report['header_errors'] !== [] || $report['errors'] !== []) {
+        if ($report['imported'] > 0) {
+            // A database failure after some rows were saved. Those rows are not rolled back.
+            echo "Import stopped part-way. {$report['imported']} case(s) were written before the error. "
+                . "Check them before running the import again, so no row is created twice.\n";
+            return 1;
+        }
+        echo "Import refused. Nothing was written.\n";
+        return 1;
+    }
+    echo "Created {$report['imported']} case(s).\n";
+    return 0;
+}
+
 function tpt_cmd_help(): int
 {
     echo <<<TXT
 TPT Government Platform CLI
 
 Commands:
+  setup          First-run wizard: writes .env, runs migrations, creates the first admin
+                 [--agency=NAME] [--app-url=URL] [--env=production|staging|local]
+                 [--db-host=H] [--db-port=P] [--db-name=N] [--db-user=U]
+                 [--modules=building_consents,traffic_parking]
+                 [--admin-email=ADDRESS] [--admin-name=NAME] [--force]
+                 DB_PASSWORD env var; admin password: TPT_PASSWORD or --password-stdin
+
   user:create    Create an account
                  --email=ADDRESS --name=NAME [--role=admin|user]
                  Password: TPT_PASSWORD env var, or --password-stdin
+
+  seed           Load fake demo data through the real modules (local, development, demo, testing only)
+                 --profile=demo [--seed=42] [--citizens=12] [--applications=8] [--tickets=12]
+                 [--admin-email=ADDRESS] [--force] (add again when demo data is already loaded)
+                 [--print] (print the data as JSON, touches no database)
+
+  migrate        Apply database migrations that have not run yet (reads .env)
+
+  import:csv     Load cases for a declarative service from a CSV file. Dry run by default;
+                 --commit --actor-id=N writes them, only when every row passes
+
+  health         Check settings, database connection, pending migrations and logs (exit 1 on a problem)
+
+  openapi        Write the API description (OpenAPI 3) from the registered routes
+                 [--out=PATH] (default docs/api/openapi.json)
+
+  make:module   Scaffold a service module and its smoke test (experimental, not routed)
+                 make:module <CamelCaseName>
 
   help           Show this message
 
@@ -183,7 +681,14 @@ if (PHP_SAPI === 'cli' && realpath($_SERVER['argv'][0] ?? '') === realpath(__FIL
     $rest = array_slice($argv, 2);
 
     $exit = match ($command) {
+        'setup' => tpt_cmd_setup($rest),
         'user:create' => tpt_cmd_user_create($rest),
+        'seed' => tpt_cmd_seed($rest),
+        'migrate' => tpt_cmd_migrate($rest),
+        'health' => tpt_cmd_health($rest),
+        'import:csv' => tpt_cmd_import_csv($rest),
+        'openapi' => tpt_cmd_openapi($rest),
+        'make:module' => tpt_cmd_make_module($rest),
         'help', '--help', '-h' => tpt_cmd_help(),
         default => (function () use ($command): int {
             tpt_err("Unknown command: {$command}");

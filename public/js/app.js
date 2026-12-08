@@ -86,9 +86,48 @@ class App {
     /**
      * Initialize components
      */
+    /**
+     * Register the service worker and flush the offline queue when the connection returns or the
+     * worker asks for it. Requires the page, because only the page holds the session token.
+     */
+    initOfflineSupport() {
+        if (!("serviceWorker" in navigator)) {
+            return;
+        }
+        navigator.serviceWorker.register("/sw.js").catch(error => {
+            console.warn("Service worker not registered:", error);
+        });
+        navigator.serviceWorker.addEventListener("message", event => {
+            if (event.data && event.data.type === "FLUSH_OFFLINE_QUEUE") {
+                this.flushOffline();
+            }
+        });
+        window.addEventListener("online", () => this.flushOffline());
+        if (navigator.onLine) {
+            this.flushOffline();
+        }
+    }
+
+    async flushOffline() {
+        try {
+            const result = await window.API.flushOfflineQueue();
+            if (result.sent > 0) {
+                console.info(`Sent ${result.sent} saved request(s)`);
+            }
+            if (result.rejected.length > 0) {
+                console.warn("Some saved requests were rejected by the server:", result.rejected);
+            }
+        } catch (error) {
+            console.warn("Could not send saved requests yet:", error);
+        }
+    }
+
     initComponents() {
         // Initialize sidebar toggle
         this.initSidebar();
+
+        // Offline submissions: register the service worker and send saved requests when online
+        this.initOfflineSupport();
 
         // Initialize notifications
         this.initNotifications();

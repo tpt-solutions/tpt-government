@@ -80,8 +80,10 @@ jobs:
           done < <(find src public -name '*.php' -not -path 'src/php/experimental/*' -print0)
           exit $fail
 
+      # Abandoned packages are reported but do not fail the build. doctrine/annotations is a
+      # dev-only transitive dependency (phpbench) with no replacement; vulnerabilities still fail.
       - name: Dependency vulnerability audit
-        run: composer audit
+        run: composer audit --abandoned=report
 
       - name: Apply database migrations to a fresh database
         run: php src/php/migrations/migrate.php

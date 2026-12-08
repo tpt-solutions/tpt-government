@@ -66,7 +66,7 @@
         "lint": "phpcs --standard=PSR12 src/php/",
         "lint:fix": "phpcbf --standard=PSR12 src/php/",
         "analyze": "phpstan analyse src/php/",
-        "security": "composer audit",
+        "security": "composer audit --abandoned=report",
         "infection": "infection --threads=max --min-msi=80 --min-covered-msi=80",
         "qa": [
             "@lint",

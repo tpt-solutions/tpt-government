@@ -116,5 +116,7 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
 FROM base AS migrator
 
 COPY src/php/migrations /var/www/html/migrations
+# migrate.php loads ../bootstrap/env.php relative to its own folder, so the bootstrap goes alongside it
+COPY src/php/bootstrap /var/www/html/bootstrap
 
 CMD ["php", "migrations/migrate.php"]

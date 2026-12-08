@@ -1,0 +1,32 @@
+{
+  "id": "service_request",
+  "name": "Complaint or service request",
+  "description": "Report a problem or ask for a service, such as a missed collection or damaged footpath.",
+  "fields": [
+    {"name": "name", "type": "text", "label": "Your name", "required": true, "max_length": 120},
+    {"name": "email", "type": "email", "label": "Email address", "required": true},
+    {"name": "phone", "type": "text", "label": "Phone number", "max_length": 30},
+    {"name": "category", "type": "select", "label": "What is it about?", "required": true, "options": ["missed_collection", "damaged_property", "road_hazard", "noise", "other"]},
+    {"name": "location", "type": "textarea", "label": "Where is it?", "required": true, "max_length": 300},
+    {"name": "description", "type": "textarea", "label": "What happened?", "required": true, "max_length": 2000},
+    {"name": "urgent", "type": "checkbox", "label": "This is a danger to people or property"}
+  ],
+  "workflow": {
+    "initial": "submitted",
+    "roles": {"triage": "Customer service", "field_team": "Field team"},
+    "states": {
+      "submitted": {"label": "Received", "sla_days": 1},
+      "in_progress": {"label": "In progress", "sla_days": 10},
+      "resolved": {"label": "Resolved"},
+      "closed_no_action": {"label": "Closed with no action", "requires_reason": true}
+    },
+    "transitions": {"submitted": ["in_progress", "closed_no_action"], "in_progress": ["resolved", "closed_no_action"]},
+    "transitions_roles": {"submitted>in_progress": ["triage"], "submitted>closed_no_action": ["triage"], "in_progress>resolved": ["field_team"], "in_progress>closed_no_action": ["triage", "field_team"]}
+  },
+  "notifications": {
+    "submitted": {"subject": "We have your request {case_ref}", "body": "Thanks for telling us. Your reference is {case_ref}.", "sms": "Request {case_ref} received."},
+    "in_progress": {"subject": "Work has started on {case_ref}", "body": "Our field team is looking into {case_ref}.", "sms": "{case_ref}: work started."},
+    "resolved": {"subject": "{case_ref} is resolved", "body": "We have resolved {case_ref}. Tell us if the problem is still there.", "sms": "{case_ref} resolved."},
+    "closed_no_action": {"subject": "{case_ref} is closed", "body": "We have closed {case_ref}. The reason is in the letter we sent.", "sms": "{case_ref} closed."}
+  }
+}

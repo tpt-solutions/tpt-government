@@ -542,4 +542,4 @@ Your government platform will be live and serving citizens!
 
 ---
 
-[← Deployment Options](../README.md#deployment-options) | [Getting Started](../getting-started.md) | [Admin Guide](../admin/quick-start.md)
+[← Deployment Options](../../README.md#deployment-options) | [Getting Started](../getting-started.md) | [Admin Guide](../admin/quick-start.md)

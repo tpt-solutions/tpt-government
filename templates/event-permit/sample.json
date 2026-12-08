@@ -1,0 +1,13 @@
+{
+  "_sample": "FAKE sample data for demos and tests. Not a real event or person.",
+  "organiser_name": "SAMPLE Organiser",
+  "email": "organiser@example.test",
+  "phone": "+1 555 0102",
+  "event_name": "Sample street fair (fictional)",
+  "event_date": "2027-02-14",
+  "expected_attendance": 300,
+  "location": "Sample Square (fictional)",
+  "road_closure": false,
+  "alcohol_on_site": false,
+  "public_liability_confirmed": true
+}

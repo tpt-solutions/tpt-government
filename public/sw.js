@@ -1,6 +1,8 @@
 // TPT Government Platform - Service Worker
 // Handles caching, offline functionality, and background sync
 
+importScripts('/js/offline-queue.js');
+
 const CACHE_NAME = 'tpt-gov-v1.0.0';
 const STATIC_CACHE = 'tpt-gov-static-v1.0.0';
 const DYNAMIC_CACHE = 'tpt-gov-dynamic-v1.0.0';
@@ -176,16 +178,14 @@ self.addEventListener('fetch', event => {
   );
 });
 
-// Background sync for offline form submissions
+// Background sync for offline submissions (see js/offline-queue.js).
+// The queue lives in IndexedDB, but only a page holds the sign-in and CSRF tokens, so this
+// worker asks an open page to flush. If no page is open, the requests wait for the next visit.
 self.addEventListener('sync', event => {
   console.log('[SW] Background sync triggered:', event.tag);
 
-  if (event.tag === 'background-sync-forms') {
-    event.waitUntil(syncOfflineForms());
-  }
-
-  if (event.tag === 'background-sync-api') {
-    event.waitUntil(syncOfflineApiCalls());
+  if (event.tag === 'background-sync-forms' || event.tag === 'background-sync-api') {
+    event.waitUntil(requestQueueFlush());
   }
 });
 
@@ -274,45 +274,11 @@ self.addEventListener('periodicsync', event => {
 
 // Helper functions
 
-async function syncOfflineForms() {
-  try {
-    const cache = await caches.open('offline-forms');
-    const keys = await cache.keys();
-
-    for (const request of keys) {
-      try {
-        const response = await fetch(request);
-        if (response.ok) {
-          await cache.delete(request);
-          console.log('[SW] Synced offline form:', request.url);
-        }
-      } catch (error) {
-        console.error('[SW] Failed to sync form:', request.url, error);
-      }
-    }
-  } catch (error) {
-    console.error('[SW] Background sync failed:', error);
-  }
-}
-
-async function syncOfflineApiCalls() {
-  try {
-    const cache = await caches.open('offline-api');
-    const keys = await cache.keys();
-
-    for (const request of keys) {
-      try {
-        const response = await fetch(request);
-        if (response.ok) {
-          await cache.delete(request);
-          console.log('[SW] Synced offline API call:', request.url);
-        }
-      } catch (error) {
-        console.error('[SW] Failed to sync API call:', request.url, error);
-      }
-    }
-  } catch (error) {
-    console.error('[SW] API sync failed:', error);
+async function requestQueueFlush() {
+  const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  clientList.forEach(client => client.postMessage({ type: 'FLUSH_OFFLINE_QUEUE' }));
+  if (clientList.length === 0) {
+    console.log('[SW] No open page to send queued requests; they will wait');
   }
 }
 

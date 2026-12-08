@@ -1,0 +1,10 @@
+{
+  "_sample": "FAKE sample data for demos and tests. Not a real person or address.",
+  "name": "SAMPLE Resident",
+  "email": "resident@example.test",
+  "phone": "+1 555 0101",
+  "category": "missed_collection",
+  "location": "10 Sample Road (fictional)",
+  "description": "The recycling was not collected on Monday.",
+  "urgent": false
+}

@@ -1,8 +1,6 @@
 # TPT Government Platform - Docker Compose Configuration
 # This is an OPTIONAL deployment method for containerized environments
 
-version: '3.8'
-
 services:
   # PHP Application with Apache
   app:
@@ -118,6 +116,52 @@ services:
     networks:
       - tpt-network
     profiles: ["production"]
+
+  # Demo profile (docker compose --profile demo up). Applies the migrations once, then loads fake
+  # demo data. Both run to completion and exit; the app keeps running.
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrator
+    container_name: tpt-government-migrate
+    profiles: ["demo"]
+    restart: "no"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_NAME=${DB_DATABASE:-tpt_government}
+      - DB_USER=${DB_USERNAME:-tpt_user}
+      - DB_PASSWORD=${DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - tpt-network
+
+  # Loads fake demo data through the real modules. It prints the demo admin password once: read it
+  # with `docker compose logs demo-seed`. Only runs with APP_ENV=demo (set below).
+  demo-seed:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+    container_name: tpt-government-demo-seed
+    profiles: ["demo"]
+    restart: "no"
+    command: ["php", "bin/tpt", "seed", "--profile=demo"]
+    environment:
+      - APP_ENV=demo
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_NAME=${DB_DATABASE:-tpt_government}
+      - DB_USER=${DB_USERNAME:-tpt_user}
+      - DB_PASSWORD=${DB_PASSWORD}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - tpt-network
 
 volumes:
   db_data:

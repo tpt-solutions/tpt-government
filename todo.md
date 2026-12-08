@@ -1,6 +1,6 @@
 # TODO - TPT Government Platform
 
-Companion to [spec.txt](spec.txt). Last updated 2026-12-07.
+Companion to [spec.txt](spec.txt). Last updated 2026-12-09.
 
 Status key: **[x]** done and verified by a run · **[~]** done but not fully verified · **[ ]** open
 
@@ -55,7 +55,9 @@ Priority key: **P0** security · **P1** build/deploy/run · **P2** correctness a
 - [x] **Missing method in `AccessibilityManager.php`** duplicate stub removed (file could not load).
 - [x] **README corrected.** `php artisan` commands replaced with real ones; React/Vue replaced with vanilla JS; vendor certifications and benchmark numbers removed; dead doc links replaced; test commands fixed; known-limitations section added.
 - [x] **README security feature list is unverified.** Each item is now ✅ (verified, with the check named) or 🚧 (planned or untested). "End-to-End Encryption" and "Biometric Support" are 🚧.
-- [~] **Missing docs.** `docs/getting-started.md` was rewritten to the real commands and includes troubleshooting. User guide, admin installation, plugin development and contributing guide are still absent. Planned in the README.
+- [~] **Missing docs.** Written 2026-12-09: `docs/user-guide.md`, `docs/admin/installation.md`, `docs/dev/plugin-development.md`, `docs/dev/contributing.md`. The README already linked `docs/dev/contributing.md`, which did not exist; it does now. The user guide covers only what the code provides (sign-in, dashboard, sign-out). The plugin guide says plugins are not loaded by the app yet (see the new item below). Not reviewed by a council or a new user.
+- [ ] **Plugins are not loaded.** `PluginManager` is never constructed by the application, and no code calls `executeHook()`. The plugin API (`CorePlugin`, `CorePluginManager`) is tested only by its own code. Decide: wire it into `Application` with a test, or delete it. `docs/dev/plugin-development.md` states the current status.
+- [ ] **`.env.example` lists keys the code never reads**, for example `JWT_SECRET`, `SESSION_LIFETIME`, `RATE_LIMIT_ATTEMPTS` and most `WEBHOOK_*`, `WORKFLOW_*` and `AI` keys. Setting them does nothing. `docs/admin/installation.md` lists only the keys that are read. Remove the rest or implement them.
 
 ## P2 - Correctness, tests and maintainability
 
@@ -101,7 +103,7 @@ Why they exist: the 2025 snapshot commits added `Optimized`, `Refactored` and `O
 - [ ] **PSR-4 mismatch.** `composer.json` maps `TPT\` to `src/php/`, but core classes are `Core\*` and many modules declare namespaces that do not match their folders. Composer skips them with warnings.
 
 ### Tests
-- [~] **PHPUnit: core tests green, module and integration tests still red.** `tests/Unit/Core/AuthTest.php` (17) and `DatabaseTest.php` (17) pass. Both use `tests/Support/SqliteDatabase.php`, a real `Core\Database` on an in-memory SQLite PDO, so the real query code runs. `Database::getStats()` no longer fails on drivers without `ATTR_SERVER_INFO`. Removed the `Functional` suite from `phpunit.xml`: its directory does not exist, and PHPUnit stopped before running anything. Current run (needs `pdo_sqlite`, loaded with `-d extension=…php_pdo_sqlite.dll` here), 2026-12-07: Unit 109 tests, 4 errors, 33 failures. Integration 35 tests, 21 errors, 7 failures. The unit failures are behaviour in `BuildingConsentsTest` and `TrafficParkingTest`, which now load. `AuthControllerTest` and `ApiControllerTest` were repaired for plumbing only: no `getConnection` stubs, controllers built from a container, typed-null properties made nullable. Their remaining failures come from the test mocks. For example, `AuthController::login()` reads `$request->post('email')`, and the configured return map still gives null inside the controller. Those tests describe an older controller design (validate/success/error hooks, session structure), so they need a rewrite, not more mock fixes. Module tests for code that is not live should be rewritten or deleted once the Q-a decision is made.
+- [~] **PHPUnit: Unit and Integration suites run.** On 2026-12-09: Unit 274 tests, no failures (110 deprecation notices from vendor code); Integration 19 tests, all pass. The earlier record of 35 Integration tests with 21 errors is out of date. Module tests for code that is not live still need rewriting or deleting once the Q-a decision is made. `AuthControllerTest` and `ApiControllerTest` were repaired for plumbing only; their mocks still describe an older controller design, so they need a rewrite.
 - [x] **Jest: 39 failing tests** in `tests/Unit/Utils/`. Now 39/39 pass. `utils.js` gets a guarded CommonJS export for tests. Fixed real bugs: emails with consecutive dots were accepted, phone numbers with dots were rejected, 3-digit "phones" were accepted, and a 4-of-5 password scored "strong" instead of "medium". One test assertion was wrong and was corrected.
 - [x] **ESLint: 89 errors** in `public/js/`. Now 0 errors and 8 warnings. Shared browser globals are declared in `package.json`, two no-op self-assignments were removed, and `module` is declared where it is used.
 - [ ] Add a smoke test per live module.
@@ -120,41 +122,43 @@ Why they exist: the 2025 snapshot commits added `Optimized`, `Refactored` and `O
 - [ ] **Demo profile.** `docker compose --profile demo up` with seeded admin and sample data.
 - [x] **Create-first-admin command** (`bin/tpt user:create`). Reads the password from `TPT_PASSWORD` or `--password-stdin` (min 12 characters). Writes both `role` and `roles`. *Verified on MySQL 8.0: success, duplicate, weak password, bad role and missing password cases; created admin logs in and reaches `/admin`.*
 - [ ] **Setup wizard** for agency name, admin account and enabled modules.
-- [~] **`bin/tpt` CLI** with `make:module`, `seed`, `migrate`, `health`. Only `user:create` and `help` exist. The CLI and `migrate.php` now read `.env`, like the web entry point. Previously `migrate.php` read only the process environment, so following the README silently used wrong database defaults. Needs the executable bit set in git (`git update-index --chmod=+x bin/tpt`).
+- [x] **`bin/tpt` CLI** with `setup`, `user:create`, `seed`, `make:module`, `migrate`, `health`, `openapi` and `import:csv`. *Verified 2026-12-09: `help` lists every command; `migrate` passes the migrator exit code through; `health` checked against MySQL 8.0 (fails on unapplied migrations, passes after `migrate`, fails for APP_DEBUG=true in production); `openapi` tested by `OpenApiSpecTest`; `import:csv` tested by `CsvImporterTest` and run against MySQL 8.0. The CLI and `migrate.php` read `.env`, like the web entry point.*
 - [x] **Migrate `docs/getting-started.md`** to the real commands. The old version described a `setup.exe`, DMG and apt packages, a setup wizard and a generated admin password, none of which exist. *Verified from a clean copy of the working tree: `composer install`, `.env` from example, migrations (6 applied, then no-op), `bin/tpt user:create`, then `/health` 200, `/login` 200, admin login 200, `/admin` 200.*
 
 ### Templates and examples (spec 4.4)
-- [ ] `templates/licence-application/`, `service-request/`, `grant-application/`, `foi-request/`, `event-permit/`
-- [ ] `examples/hello-service/` (under 100 lines)
+- [x] `templates/licence-application/`, `service-request/`, `grant-application/`, `foi-request/`, `event-permit/`. *Verified: `tests/Unit/Declarative/TemplatesTest.php` passes 20 tests (each template loads, its sample is accepted, a full case reaches a final state, the first move is refused without its role, and every notification has an SMS text).*
+- [x] `examples/hello-service/` (`service.json` 26 lines, `run.php` 39 lines, README). Walks the workflow in memory with no database. *Verified: `tests/Unit/Declarative/HelloServiceExampleTest.php` passes 2 tests.*
 
 ### Migration and integration help
-- [ ] CSV import with dry-run report
+- [x] CSV import with dry-run report. `CoreDeclarativeCsvImporter` and `bin/tpt import:csv <service.json> <file.csv>`. Dry run by default; `--commit --actor-id=N` writes, and only when every row passes. Unknown or duplicate columns and missing required columns are refused. *Verified: `CsvImporterTest` (12 tests); MySQL 8.0: a file with a bad row wrote nothing, a good file created one case and its event. Known limits: no de-duplication, so re-running a file creates duplicate cases; a database failure part-way leaves the earlier rows written and says so.*
 - [ ] Example ticketing connector (ServiceNow or Jira Service Management)
 - [ ] OIDC guide (Entra ID, Google Workspace, Keycloak), tested config
 
 ### Automation
-- [~] Pre-commit hooks: `.pre-commit-config.yaml` has whitespace, YAML/JSON, merge-conflict and large-file checks, gitleaks, `php -l` and ESLint. No formatter yet. Not run: `pre-commit` is not installed here.
+- [~] Pre-commit hooks: `.pre-commit-config.yaml` has whitespace, YAML/JSON, merge-conflict and large-file checks, gitleaks, `php -l` and ESLint. *Run 2026-12-09 (pre-commit 4.7.0) on every file created this session: all hooks pass. Not run on the whole tree: the whitespace and end-of-file hooks would rewrite files that have uncommitted changes. ESLint found an undeclared `module` and `OfflineQueue` global; both are declared now.* No formatter yet.
 - [~] Dependabot or Renovate: `.github/dependabot.yml` covers composer, npm, github-actions and docker. YAML parsed; not yet confirmed on GitHub.
-- [ ] Release workflow: tagged image, SBOM, OpenAPI spec
-- [ ] Generate OpenAPI spec from routes (`OpenAPIDocumentationGenerator.php` exists but is not wired in)
-- [ ] Accessibility gate in CI (`lighthouserc.js`, `tests/Accessibility/`)
+- [~] Release workflow: `.github/workflows/release.yml`. Runs on `v*.*.*` tags: unit tests, then image push to GHCR, SPDX SBOM, OpenAPI spec, GitHub release. *Written and YAML-parsed 2026-12-09; not run on GitHub. Actions are pinned to major versions, not commit SHAs. `ci-cd.yml` was not edited because it has uncommitted changes.*
+- [x] Generate OpenAPI spec from routes. `php bin/tpt openapi` writes `docs/api/openapi.json`. *Verified: `tests/Unit/Core/OpenApiSpecTest.php` (2 tests). The spec covers the 10 routes the application registers. Module routes are not registered, so they are not in it. Placeholder contact and server values are replaced.*
+- [ ] Accessibility gate in CI (`lighthouserc.js`, `tests/Accessibility/`). Not run. Two blockers: (1) `lighthouserc.js` uploads reports to `temporary-public-storage`, which publishes them at a public URL. Change it before any run. (2) A local Lighthouse run was blocked by the sandbox on 2026-12-09, so there are no scores yet.
+- [ ] Lighthouse config: set `upload.target` in `lighthouserc.js` to `filesystem` or remove the upload block. Reports list page URLs and may show details of the running site.
 - [ ] Branch protection on `master` (require CI, one review)
-- [~] `public/offline.html` added and served (200). Lighthouse PWA run not done: there is no service worker yet.
+- [~] `public/offline.html` added and served (200). The service worker is now registered by `public/js/app.js` (before, `sw.js` existed but nothing registered it). A Lighthouse PWA run has not been done.
+- [ ] Wire `scripts/check-links.php` into CI. It passes locally (63 relative links in 30 Markdown files, 2026-12-09) and was not added to `ci-cd.yml`, which has uncommitted changes. It checks that files exist, not `#anchor` targets.
 
 ## P4 - New capabilities (spec.txt section 5)
 
 Start with I1, I2, I3 and I5. Backlog:
 
-- [ ] I1 Declarative service definitions
-- [ ] I2 Plain-language and reading-level checker
-- [ ] I3 Explainable, human-overridable AI decisions
-- [ ] I4 Public transparency log
-- [ ] I5 Plain-language citizen search for services
-- [ ] I6 Offline-first drafts and submission queue
+- [x] I1 Declarative service definitions. *Verified: `ServiceDefinition` and `ServiceRuntime` tests (23) and the template tests (20) pass. `declarative_services_schema.sql` applied on MySQL 8.0 (2026-12-09). Documented in `docs/services/declarative-services.md`.*
+- [x] I2 Plain-language and reading-level checker. *Verified: `PlainLanguageCheckerTest` (10 tests).*
+- [x] I3 Explainable, human-overridable AI decisions. *Verified: `DecisionRecordTest` (11 tests); `ai_decisions_schema.sql` applied on MySQL 8.0. Only `applyToCase` changes state, and it needs an identified human user.*
+- [x] I4 Public transparency log. *Verified: `MerkleLogTest` (11 tests), and `scripts/transparency.php` end to end: a tampered log fails verification, and personal-data keys are refused.*
+- [~] I5 Plain-language citizen search for services. *Verified: `ServiceFinderTest` (7 tests). The test set is 50 phrases the author wrote, and the synonyms were added after the first run. On that set: top-3 50/50, top-1 47/50. Test on phrases from real citizens before relying on it.*
+- [~] I6 Offline-first drafts and submission queue. `public/js/offline-queue.js` stores unsent API requests in IndexedDB (URL, method, body only; no tokens), refuses unsafe or non-API requests, and sends them in order. `sw.js` asks an open page to flush, since only the page holds the session token. *Verified: 17 Jest tests in `tests/Unit/Offline/offlineQueue.test.js`. Not done: no form uses `queueOffline` yet, and the queue has not been tested in a real browser.*
 - [ ] I7 Verifiable credentials (W3C VC or OpenID4VC)
-- [ ] I8 Policy what-if simulator
-- [ ] I9 Retention and deletion driven by per-service policy
-- [ ] I10 Seeded synthetic data generator
+- [x] I8 Policy what-if simulator. *Verified: `WhatIfSimulatorTest` (7 tests).*
+- [~] I9 Retention and deletion driven by per-service policy. *Verified: `RetentionRunnerTest` (8 tests); `retention_schema.sql` applied on MySQL 8.0. Dry run first, then live execution that honours legal holds. No CLI or scheduled run yet.*
+- [x] I10 Seeded synthetic data generator. *Verified: `DemoDataGeneratorTest` (7) and `DemoSeederTest` (4) on SQLite; `docker compose --profile demo` loaded the data on MySQL 8.0 (2026-12-09).*
 
 ## Open decisions (spec.txt section 9)
 

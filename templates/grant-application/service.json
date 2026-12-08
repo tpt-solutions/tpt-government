@@ -1,0 +1,33 @@
+{
+  "id": "grant_application",
+  "name": "Community grant application",
+  "description": "Apply for funding for a community project.",
+  "fields": [
+    {"name": "applicant_name", "type": "text", "label": "Contact name", "required": true, "max_length": 120},
+    {"name": "email", "type": "email", "label": "Email address", "required": true},
+    {"name": "organisation", "type": "text", "label": "Organisation name", "max_length": 200},
+    {"name": "project_title", "type": "text", "label": "Project title", "required": true, "max_length": 150},
+    {"name": "project_summary", "type": "textarea", "label": "Project summary", "required": true, "max_length": 2000, "help": "What the project will do and who it will help."},
+    {"name": "amount_requested", "type": "number", "label": "Amount requested", "required": true, "min": 1, "max": 50000},
+    {"name": "start_date", "type": "date", "label": "Project start date", "required": true},
+    {"name": "eligibility_confirmed", "type": "checkbox", "label": "My organisation meets the eligibility rules", "required": true}
+  ],
+  "workflow": {
+    "initial": "submitted",
+    "roles": {"assessor": "Grants assessor", "panel": "Grants panel"},
+    "states": {
+      "submitted": {"label": "Submitted", "sla_days": 5},
+      "assessment": {"label": "Assessment", "sla_days": 30},
+      "funded": {"label": "Funded"},
+      "declined": {"label": "Declined", "requires_reason": true}
+    },
+    "transitions": {"submitted": ["assessment"], "assessment": ["funded", "declined"]},
+    "transitions_roles": {"submitted>assessment": ["assessor"], "assessment>funded": ["panel"], "assessment>declined": ["assessor", "panel"]}
+  },
+  "notifications": {
+    "submitted": {"subject": "Grant application {case_ref} received", "body": "Thanks for applying. Your reference is {case_ref}.", "sms": "Grant {case_ref} received."},
+    "assessment": {"subject": "{case_ref} is being assessed", "body": "The grants team is assessing {case_ref}.", "sms": "{case_ref} in assessment."},
+    "funded": {"subject": "Grant {case_ref} approved", "body": "The panel has approved funding for {case_ref}. We will contact you about the agreement.", "sms": "{case_ref} funded."},
+    "declined": {"subject": "Grant {case_ref} was not approved", "body": "The panel could not fund {case_ref}. The reasons are in the letter.", "sms": "{case_ref} not funded."}
+  }
+}

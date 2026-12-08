@@ -28,8 +28,12 @@ define('SESSIONS_PATH', $testRuntime . '/sessions');
 
 // Set error reporting
 error_reporting(E_ALL);
-ini_set('display_errors', '1');
-ini_set('display_startup_errors', '1');
+// Off, so that deprecation notices printed while Composer loads vendor code (thecodingmachine/safe
+// 2.x on PHP 8.4) do not reach stdout. Stdout must stay empty until a test starts a session: once
+// output has begun, PHP refuses to start the session and cookies cannot be set. PHPUnit still
+// records every deprecation through its own error handler and reports the count.
+ini_set('display_errors', '0');
+ini_set('display_startup_errors', '0');
 
 // Composer dependencies (PSR-4 TPT\ and TPT\Tests\ mappings), when installed
 if (is_file(APP_ROOT . '/vendor/autoload.php')) {

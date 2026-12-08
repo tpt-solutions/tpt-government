@@ -1,0 +1,11 @@
+{
+  "_sample": "FAKE sample data for demos and tests. Not a real person or address.",
+  "applicant_name": "SAMPLE Applicant",
+  "email": "applicant@example.test",
+  "phone": "+1 555 0100",
+  "licence_type": "food",
+  "premises_address": "1 Sample Street (fictional)",
+  "start_date": "2027-01-15",
+  "activity_description": "Sample food stall at weekend markets.",
+  "fee_acknowledged": true
+}

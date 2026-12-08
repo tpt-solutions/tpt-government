@@ -1,0 +1,35 @@
+{
+  "id": "event_permit",
+  "name": "Public event permit",
+  "description": "Permit for a street party, market, festival or parade on public land.",
+  "fields": [
+    {"name": "organiser_name", "type": "text", "label": "Organiser name", "required": true, "max_length": 120},
+    {"name": "email", "type": "email", "label": "Email address", "required": true},
+    {"name": "phone", "type": "text", "label": "Phone number", "required": true, "max_length": 30},
+    {"name": "event_name", "type": "text", "label": "Event name", "required": true, "max_length": 150},
+    {"name": "event_date", "type": "date", "label": "Event date", "required": true},
+    {"name": "expected_attendance", "type": "number", "label": "Expected attendance", "required": true, "min": 1, "max": 100000},
+    {"name": "location", "type": "textarea", "label": "Location", "required": true, "max_length": 300},
+    {"name": "road_closure", "type": "checkbox", "label": "The event closes a road"},
+    {"name": "alcohol_on_site", "type": "checkbox", "label": "Alcohol will be sold or served"},
+    {"name": "public_liability_confirmed", "type": "checkbox", "label": "I hold public liability insurance", "required": true}
+  ],
+  "workflow": {
+    "initial": "submitted",
+    "roles": {"events_officer": "Events officer", "roads_team": "Roads team", "manager": "Approving manager"},
+    "states": {
+      "submitted": {"label": "Submitted", "sla_days": 3},
+      "under_review": {"label": "Under review", "sla_days": 15},
+      "approved": {"label": "Approved"},
+      "refused": {"label": "Refused", "requires_reason": true}
+    },
+    "transitions": {"submitted": ["under_review"], "under_review": ["approved", "refused"]},
+    "transitions_roles": {"submitted>under_review": ["events_officer"], "under_review>approved": ["manager"], "under_review>refused": ["events_officer", "manager"]}
+  },
+  "notifications": {
+    "submitted": {"subject": "Event permit {case_ref} received", "body": "We have your event permit application {case_ref}.", "sms": "Event {case_ref} received."},
+    "under_review": {"subject": "Event permit {case_ref} is under review", "body": "Our events and roads teams are checking {case_ref}.", "sms": "{case_ref} under review."},
+    "approved": {"subject": "Event permit {case_ref} approved", "body": "Your event permit {case_ref} is approved, with the conditions in the permit.", "sms": "{case_ref} approved."},
+    "refused": {"subject": "Event permit {case_ref} was not approved", "body": "We could not approve {case_ref}. The reasons are in the letter.", "sms": "{case_ref} not approved."}
+  }
+}

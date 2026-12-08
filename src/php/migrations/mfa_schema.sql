@@ -310,5 +310,6 @@ ON SCHEDULE EVERY 1 DAY STARTS (TIMESTAMP(CURRENT_DATE) + INTERVAL 2 HOUR)
 DO
     CALL cleanup_expired_mfa_data();
 
--- Enable event scheduler
-SET GLOBAL event_scheduler = ON;
+-- The event above runs only when the server's event scheduler is on. Turn it on in
+-- the server configuration (event_scheduler=ON in my.cnf) or with a privileged
+-- account (SET GLOBAL event_scheduler = ON;). This migration does not need that privilege.

@@ -287,4 +287,4 @@ You've now mastered the essential administrative tasks for the TPT Government Pl
 
 ---
 
-[← Getting Started](../getting-started.md) | [User Guide](../user/README.md) | [Advanced Admin](advanced-admin.md)
+[← Getting Started](../getting-started.md) | [User Guide](../user-guide.md) | [Installation](installation.md)

@@ -648,4 +648,4 @@ Your government platform will be running on the world's most powerful cloud infr
 
 ---
 
-[← Deployment Options](../README.md#deployment-options) | [Getting Started](../getting-started.md) | [Azure Guide](azure.md)
+[← Deployment Options](../../README.md#deployment-options) | [Getting Started](../getting-started.md) | [Azure Guide](azure.md)

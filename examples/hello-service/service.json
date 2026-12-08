@@ -1,0 +1,26 @@
+{
+  "id": "hello_request",
+  "name": "Hello request",
+  "description": "A minimal service: a citizen asks a question and staff reply.",
+  "fields": [
+    {"name": "name", "type": "text", "label": "Your name", "required": true, "max_length": 120},
+    {"name": "email", "type": "email", "label": "Email address", "required": true},
+    {"name": "question", "type": "textarea", "label": "Your question", "required": true, "max_length": 1000}
+  ],
+  "workflow": {
+    "initial": "received",
+    "roles": {"staff": "Any member of staff"},
+    "states": {
+      "received": {"label": "Received", "sla_days": 5},
+      "answered": {"label": "Answered"},
+      "withdrawn": {"label": "Withdrawn", "requires_reason": true}
+    },
+    "transitions": {"received": ["answered", "withdrawn"]},
+    "transitions_roles": {"received>answered": ["staff"], "received>withdrawn": ["staff"]}
+  },
+  "notifications": {
+    "received": {"subject": "We have your question {case_ref}", "body": "Thanks for asking. Your reference is {case_ref}.", "sms": "Question {case_ref} received."},
+    "answered": {"subject": "{case_ref} has an answer", "body": "We have answered your question in {case_ref}.", "sms": "{case_ref} answered."},
+    "withdrawn": {"subject": "{case_ref} is withdrawn", "body": "We have withdrawn {case_ref}.", "sms": "{case_ref} withdrawn."}
+  }
+}
