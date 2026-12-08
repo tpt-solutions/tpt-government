@@ -289,6 +289,17 @@ Not yet measured for this release. Previous figures in this README had no suppor
 - ✅ Lazy Loading
 - ✅ Image Optimization
 
+### Sending notifications by email
+
+Modules record notifications in the `notification_outbox` table as `pending`. Nothing is sent until a delivery run is configured. Run it on a schedule (for example, cron every few minutes):
+
+```bash
+MAIL_HOST=smtp.example.org MAIL_PORT=587 MAIL_FROM=noreply@example.org \
+MAIL_USERNAME=... MAIL_PASSWORD=... php scripts/deliver-notifications.php 50
+```
+
+Without `MAIL_HOST`, the command sends nothing and reports how many rows are pending. Credentials are sent only after STARTTLS, which is on by default. Each row is retried up to `MAIL_MAX_ATTEMPTS` times (default 5). Ticket notifications have no recipient address yet, so they stay pending.
+
 ## 🌍 Internationalization
 
 ### Supported Languages

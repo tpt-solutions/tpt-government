@@ -62,9 +62,13 @@ Each pack is a folder under `docs/compliance/`:
 - Hosting, backup and disaster recovery. These are covered by the deployment docs, not by this profile.
 - Any module's own legal rules, such as planning or licensing law. Each module needs its own review before going live.
 
-## Jurisdiction pack (not started)
+## Jurisdiction packs
 
-The spec suggests New Zealand (Privacy Act 2020) as the first target. That is an open decision, not a settled one, and no pack has been written. When a jurisdiction is chosen:
+### New Zealand (`nz/`): draft, unreviewed
+
+The first pack targets New Zealand, following the spec's suggestion. It is a draft. Its status is in [`nz/REVIEW.md`](nz/REVIEW.md): no reviewer has signed it off, so it is not ready for use. Each row cites a source in [`nz/SOURCES.md`](nz/SOURCES.md). Some sources were read only through guidance pages and need checking against the Act. Some instruments that apply (for example the Land Transport Act 1998) are listed there as not yet sourced, and no rows were written for them.
+
+### Adding another jurisdiction
 
 1. Create `docs/compliance/<jurisdiction>/` with the four files above.
 2. Take every row from the primary legislation. Record the version and date in `SOURCES.md`.

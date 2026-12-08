@@ -63,11 +63,32 @@ class NotificationOutbox
         );
     }
 
+    /** Terminal failure: the row will not be retried (for example, there is no recipient). */
     public function markFailed(int $id, string $error): void
     {
         $this->db->run(
             'UPDATE notification_outbox SET status = ?, attempts = attempts + 1, last_error = ? WHERE id = ?',
-            [self::STATUS_FAILED, $error, $id]
+            [self::STATUS_FAILED, mb_substr($error, 0, 500), $id]
         );
+    }
+
+    /**
+     * A failed delivery attempt. The row goes back to pending for another try until it has used
+     * $maxAttempts attempts, then it is marked failed.
+     *
+     * @return string The status the row now has
+     */
+    public function recordFailure(int $id, string $error, int $maxAttempts = 5): string
+    {
+        $row = $this->db->selectOne('SELECT attempts FROM notification_outbox WHERE id = ?', [$id]);
+        $attempts = ((int) ($row['attempts'] ?? 0)) + 1;
+        $status = $attempts >= $maxAttempts ? self::STATUS_FAILED : self::STATUS_PENDING;
+
+        $this->db->run(
+            'UPDATE notification_outbox SET status = ?, attempts = ?, last_error = ? WHERE id = ?',
+            [$status, $attempts, mb_substr($error, 0, 500), $id]
+        );
+
+        return $status;
     }
 }
