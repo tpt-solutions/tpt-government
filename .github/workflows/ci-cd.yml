@@ -154,7 +154,7 @@ jobs:
           exit 1
 
       - name: Scan image for vulnerabilities
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.28.0
         with:
           image-ref: tpt-government:ci
           severity: CRITICAL,HIGH
