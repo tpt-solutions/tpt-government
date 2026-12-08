@@ -122,6 +122,7 @@ gcloud compute ssh tpt-gov-vm --zone=us-central1-a
 # Clone and deploy
 git clone https://github.com/your-org/tpt-gov-platform.git
 cd tpt-gov-platform
+export GRAFANA_ADMIN_PASSWORD="<choose a strong password>"
 ./deploy.sh deploy
 ```
 

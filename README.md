@@ -17,6 +17,7 @@ git clone https://github.com/PhillipC05/tpt-government.git
 cd tpt-government
 
 # 2. Start the platform
+export GRAFANA_ADMIN_PASSWORD="<choose a strong password>"
 ./deploy.sh deploy
 
 # 3. Open your browser
@@ -154,6 +155,7 @@ Passwords must be at least 12 characters. `--password-stdin` reads the password 
 
 git clone https://github.com/PhillipC05/tpt-government.git
 cd tpt-government
+export GRAFANA_ADMIN_PASSWORD="<choose a strong password>"
 ./deploy.sh deploy
 ```
 
@@ -162,6 +164,7 @@ Hosting providers publish their own compliance certifications and pricing. Check
 ### 🐳 **Docker (Simplest)**
 ```bash
 # Single command deployment
+export GRAFANA_ADMIN_PASSWORD="<choose a strong password>"
 ./deploy.sh deploy
 
 # Production with SSL
@@ -277,7 +280,7 @@ Status key: ✅ verified by a check in this repository (noted in brackets) · �
 ## 📈 Performance
 
 ### Benchmarks
-Not yet measured for this release. Previous figures in this README had no supporting test, so they were removed. Benchmark tooling is in `artillery.yml` and `benchmarks/`; published results are tracked in [todo.md](todo.md).
+Not yet measured for this release. Previous figures in this README had no supporting test, so they were removed. Benchmark tooling is in `artillery.yml` and `benchmarks/`; published results are tracked in [todo.md](todo.md). `artillery.yml` logs in as a test account, so set `LOAD_TEST_PASSWORD` to that account's password first. Run it only against a disposable instance.
 
 ### Optimization Features
 - ✅ Redis Caching

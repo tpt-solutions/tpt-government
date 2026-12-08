@@ -74,6 +74,7 @@ sudo chmod +x /usr/local/bin/docker-compose
 # Clone and deploy
 git clone https://github.com/your-org/tpt-gov-platform.git
 cd tpt-gov-platform
+export GRAFANA_ADMIN_PASSWORD="<choose a strong password>"
 ./deploy.sh deploy
 ```
 
