@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS `traffic_tickets` (
     `court_date` DATETIME NULL,
     `court_outcome` VARCHAR(100),
     `notes` TEXT,
+    `owner_email` VARCHAR(255) NULL,
     `evidence_photos` JSON,
     `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP

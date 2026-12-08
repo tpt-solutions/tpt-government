@@ -84,6 +84,7 @@ class TrafficParkingModule extends ServiceModule
             'court_date' => 'DATETIME NULL',
             'court_outcome' => 'VARCHAR(100)',
             'notes' => 'TEXT',
+            'owner_email' => 'VARCHAR(255) NULL', // used for notification delivery; optional
             'evidence_photos' => 'JSON',
             'created_at' => 'DATETIME DEFAULT CURRENT_TIMESTAMP',
             'updated_at' => 'DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP'
@@ -616,7 +617,8 @@ class TrafficParkingModule extends ServiceModule
             'due_date' => $dueDate,
             'appeal_deadline' => $appealDeadline,
             'evidence_photos' => $ticketData['evidence_photos'] ?? [],
-            'notes' => $ticketData['notes'] ?? ''
+            'notes' => $ticketData['notes'] ?? '',
+            'owner_email' => self::optionalEmail($ticketData['owner_email'] ?? null),
         ];
 
         // Ticket, driver points and workflow are stored together or not at all.
@@ -1067,8 +1069,8 @@ class TrafficParkingModule extends ServiceModule
                 ticket_number, license_plate, vehicle_make, vehicle_model, vehicle_year,
                 violation_type, violation_code, violation_description, location, date_time,
                 officer_id, officer_name, fine_amount, points_assessment, status,
-                due_date, appeal_deadline, evidence_photos, notes
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                due_date, appeal_deadline, evidence_photos, notes, owner_email
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
             $params = [
                 $ticket['ticket_number'],
@@ -1089,7 +1091,8 @@ class TrafficParkingModule extends ServiceModule
                 $ticket['due_date'],
                 $ticket['appeal_deadline'],
                 json_encode($ticket['evidence_photos']),
-                $ticket['notes']
+                $ticket['notes'],
+                $ticket['owner_email'] ?? null
             ];
 
             return $db->run($sql, $params);
@@ -1298,6 +1301,16 @@ class TrafficParkingModule extends ServiceModule
     {
         // Recorded as pending for delivery. Nothing is sent until a delivery worker and provider exist,
         // so a write failure here throws and is not reported as success.
+        // Later notifications (paid, appeal, and so on) name only the ticket. Fill in the owner's address
+        // from the ticket record when it was stored.
+        if (empty($data['recipient_email']) && isset($data['ticket_number'])) {
+            $owner = Database::getInstance()->selectOne(
+                'SELECT owner_email FROM traffic_tickets WHERE ticket_number = ?',
+                [$data['ticket_number']]
+            );
+            $data['recipient_email'] = self::optionalEmail($owner['owner_email'] ?? null);
+        }
+
         (new NotificationOutbox())->enqueue($type, 'traffic_parking', $userId, $data);
         return true;
     }

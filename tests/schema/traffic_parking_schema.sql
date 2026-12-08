@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS traffic_tickets (
     court_date TEXT NULL,
     court_outcome VARCHAR(100),
     notes TEXT,
+    owner_email VARCHAR(255) NULL,
     evidence_photos TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP

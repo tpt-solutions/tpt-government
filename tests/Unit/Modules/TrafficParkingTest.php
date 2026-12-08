@@ -763,6 +763,25 @@ class TrafficParkingTest extends TestCase
         $this->assertSame('owner@example.test', json_decode($row['payload'], true)['recipient_email']);
     }
 
+    public function testLaterNotificationsUseTheOwnerEmailStoredOnTheTicket(): void
+    {
+        $ticket = $this->testData['valid_ticket'];
+        $ticket['owner_email'] = 'owner@example.test';
+        $created = $this->module->createTrafficTicket($ticket);
+        $this->assertTrue($created['success']);
+
+        $appeal = $this->module->submitTicketAppeal($created['ticket_number'], 'traffic', [
+            'appellant_name' => 'Owner', 'appellant_email' => 'owner@example.test',
+            'appellant_phone' => '021000000', 'appeal_reason' => 'Signage unclear', 'appeal_evidence' => [],
+        ]);
+        $this->assertTrue($appeal['success']);
+
+        $row = \Core\Database::getInstance()->selectOne(
+            "SELECT payload FROM notification_outbox WHERE notification_type = 'ticket_appeal_submitted'"
+        );
+        $this->assertSame('owner@example.test', json_decode($row['payload'], true)['recipient_email']);
+    }
+
     public function testTicketWithMalformedOwnerEmailDropsTheAddress(): void
     {
         $ticket = $this->testData['valid_ticket'];
