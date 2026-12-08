@@ -37,6 +37,7 @@ class BuildingConsentsTest extends TestCase
         $pdo->exec(file_get_contents(TESTS_ROOT . '/schema/building_consents_schema.sql'));
         // Starting a consent workflow writes workflow_states; without this table the start fails.
         $pdo->exec(file_get_contents(TESTS_ROOT . '/schema/workflow_schema.sql'));
+        $pdo->exec(file_get_contents(TESTS_ROOT . '/schema/notification_outbox_schema.sql'));
         Database::setInstance(new SqliteDatabase($pdo));
 
         $this->module = new BuildingConsentsModule([
@@ -742,6 +743,26 @@ class BuildingConsentsTest extends TestCase
 
         $after = (int) $db->selectOne('SELECT COUNT(*) AS n FROM building_consent_applications')['n'];
         $this->assertSame($before, $after, 'The application row must not survive a failed fee insert');
+    }
+
+    /**
+     * Submitting an application queues an applicant notification in the outbox.
+     */
+    public function testSubmissionQueuesANotification(): void
+    {
+        $created = $this->module->createBuildingConsentApplication($this->testData['valid_application']);
+        $this->assertTrue($created['success']);
+        $applicationId = $created['application_id'];
+
+        $this->assertTrue($this->module->submitBuildingConsentApplication($applicationId)['success']);
+
+        $rows = Database::getInstance()->select(
+            "SELECT source_module, status, payload FROM notification_outbox WHERE notification_type = 'application_submitted'"
+        );
+        $this->assertCount(1, $rows);
+        $this->assertSame('building_consents', $rows[0]['source_module']);
+        $this->assertSame('pending', $rows[0]['status']);
+        $this->assertStringContainsString($applicationId, $rows[0]['payload']);
     }
 
     /**

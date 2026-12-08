@@ -15,6 +15,7 @@
 namespace Modules\BuildingConsents;
 
 use Core\Logging\StructuredLogger;
+use Core\NotificationOutbox;
 
 use Modules\ServiceModule;
 use Core\Database;
@@ -1756,8 +1757,10 @@ class BuildingConsentsModule extends ServiceModule
      */
     private function sendNotification(string $type, int $userId, array $data = []): bool
     {
-        error_log("Building consents notification '{$type}' for user {$userId} not sent: notification service not wired");
-        return false;
+        // Recorded as pending for delivery. Nothing is sent until a delivery worker and provider exist,
+        // so a write failure here throws and is not reported as success.
+        (new NotificationOutbox())->enqueue($type, 'building_consents', $userId, $data);
+        return true;
     }
 
     /**

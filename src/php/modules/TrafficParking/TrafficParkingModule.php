@@ -12,6 +12,7 @@ use Modules\ServiceModule;
 use Core\Database;
 use Core\Workflow\WorkflowManager;
 use Core\Logging\StructuredLogger;
+use Core\NotificationOutbox;
 use Core\PaymentGateway;
 
 class TrafficParkingModule extends ServiceModule
@@ -1286,8 +1287,10 @@ class TrafficParkingModule extends ServiceModule
      */
     private function sendNotification(string $type, ?int $userId, array $data): bool
     {
-        error_log("Traffic and parking notification '{$type}' for user " . ($userId ?? 'none') . ' not sent: notification service not wired');
-        return false;
+        // Recorded as pending for delivery. Nothing is sent until a delivery worker and provider exist,
+        // so a write failure here throws and is not reported as success.
+        (new NotificationOutbox())->enqueue($type, 'traffic_parking', $userId, $data);
+        return true;
     }
 
     /**

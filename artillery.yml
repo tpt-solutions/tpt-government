@@ -77,7 +77,7 @@ scenarios:
           url: '/api/auth/login'
           json:
             email: 'test@example.com'
-            password: 'password123'
+            password: '{{ $processEnvironment.LOAD_TEST_PASSWORD }}'
           expect:
             - statusCode: 200
           capture:
@@ -109,7 +109,7 @@ scenarios:
           json:
             username: 'testuser_{{ $randomInt }}'
             email: 'testuser_{{ $randomInt }}@example.com'
-            password: 'password123'
+            password: '{{ $processEnvironment.LOAD_TEST_PASSWORD }}'
             first_name: 'Test'
             last_name: 'User'
           expect:

@@ -172,7 +172,7 @@ install_monitoring() {
         --version 6.50.0 \
         --set persistence.enabled=true \
         --set persistence.size=10Gi \
-        --set adminPassword='admin123!' \
+        --set adminPassword="${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD before deploying}" \
         --set service.type=ClusterIP \
         --wait
 

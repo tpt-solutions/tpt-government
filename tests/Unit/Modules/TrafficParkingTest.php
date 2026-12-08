@@ -36,6 +36,7 @@ class TrafficParkingTest extends TestCase
         $pdo->sqliteCreateFunction('NOW', static fn(): string => date('Y-m-d H:i:s'), 0);
         $pdo->exec(file_get_contents(TESTS_ROOT . '/schema/traffic_parking_schema.sql'));
         $pdo->exec(file_get_contents(TESTS_ROOT . '/schema/workflow_schema.sql'));
+        $pdo->exec(file_get_contents(TESTS_ROOT . '/schema/notification_outbox_schema.sql'));
         Database::setInstance(new SqliteDatabase($pdo));
 
         $this->module = new TrafficParkingModule([
@@ -744,6 +745,24 @@ class TrafficParkingTest extends TestCase
         $this->assertTrue($points['success']);
         $this->assertSame(2, (int) $points['data']['total_points']); // SPD001 is worth 2 points
         $this->assertSame('active', $points['data']['status']);
+    }
+
+    /**
+     * A ticket is recorded for notification in the outbox. Nothing is sent, but nothing is dropped.
+     */
+    public function testIssuedTicketQueuesANotification(): void
+    {
+        $created = $this->module->createTrafficTicket($this->testData['valid_ticket']);
+        $this->assertTrue($created['success']);
+
+        $rows = \Core\Database::getInstance()->select(
+            "SELECT notification_type, source_module, status, payload FROM notification_outbox WHERE notification_type = 'ticket_issued'"
+        );
+
+        $this->assertCount(1, $rows);
+        $this->assertSame('traffic_parking', $rows[0]['source_module']);
+        $this->assertSame('pending', $rows[0]['status']);
+        $this->assertStringContainsString($created['ticket_number'], $rows[0]['payload']);
     }
 
     /**

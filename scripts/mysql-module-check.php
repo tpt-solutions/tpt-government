@@ -67,6 +67,12 @@ $row = $db->selectOne('SELECT status, consent_number FROM building_consent_appli
 check('BC status stored as approved', ($row['status'] ?? '') === 'approved', json_encode($row));
 check('BC consent number stored', !empty($row['consent_number']));
 
+$queued = $db->selectOne(
+    "SELECT status FROM notification_outbox WHERE notification_type = 'consent_approved' AND payload LIKE ?",
+    ['%' . $appId . '%']
+);
+check('BC approval notification queued as pending', ($queued['status'] ?? '') === 'pending', json_encode($queued));
+
 $workflow = $db->selectOne('SELECT current_state FROM workflow_states WHERE workflow_type = ? AND instance_id = ?', ['building_consent', $appId]);
 check('BC workflow stored as approved', ($workflow['current_state'] ?? '') === 'approved', json_encode($workflow));
 
